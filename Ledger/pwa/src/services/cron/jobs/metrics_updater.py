@@ -219,19 +219,26 @@ def update_pwa_dashboard_metrics(force: bool = False):
             "updated_at": formatted_date
         }
 
-        # Проверка хеша контента (пропуск пуша, если данные не изменились)
-        old_content = ""
+        # Проверка реальных изменений данных (без учета времени updated_at)
+        has_changes = True
         if os.path.exists(SYSTEM_REPORT_FILE):
-            with open(SYSTEM_REPORT_FILE, "r", encoding="utf-8") as f_old:
-                old_content = f_old.read()
-        
-        old_hash = hash(old_content)
-        new_hash = hash(json.dumps(full_payload, sort_keys=True))
+            try:
+                with open(SYSTEM_REPORT_FILE, "r", encoding="utf-8") as f_old:
+                    old_data = json.load(f_old)
 
-        if old_hash == new_hash:
+                old_comparable = {k: v for k, v in old_data.items() if k != "updated_at"}
+                new_comparable = {k: v for k, v in full_payload.items() if k != "updated_at"}
+
+                if old_comparable == new_comparable:
+                    has_changes = False
+            except Exception as read_err:
+                logger.warning(f"CRON: Не удалось прочитать старый JSON для сравнения: {read_err}")
+
+        if not has_changes:
             logger.info("CRON: Данные метрик не изменились, пропуск сохранения и пуша.")
             finish_run(run_id, status="SUCCESS", details={"skipped_push": True, "reason": "no_changes"})
             return
+
 
         # Запись system_report_data.json
         os.makedirs(os.path.dirname(SYSTEM_REPORT_FILE), exist_ok=True)

@@ -9,7 +9,6 @@ from .worker_tracker import start_run, finish_run, can_run_debounced
 
 import os
 import re
-import time
 import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -31,6 +30,7 @@ GIT_DEBOUNCE_SEC = 90     # защита от дублей
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("readme_updater")
+
 
 def get_counts():
     counts = {
@@ -60,6 +60,32 @@ def get_counts():
         logger.exception(f"DB error in get_counts: {e}")
     return counts
 
+
+def has_readme_counts_changed(content: str, counts: dict) -> bool:
+    """Проверяет, изменились ли сами цифры в блоке метрик README.md."""
+    if START_MARKER not in content or END_MARKER not in content:
+        return True
+
+    block_match = re.search(
+        f"{re.escape(START_MARKER)}(.*?){re.escape(END_MARKER)}",
+        content,
+        re.DOTALL
+    )
+    if not block_match:
+        return True
+
+    old_block = block_match.group(1)
+    # Ищем все жирные числа в таблице вида | **Metric** | **123** |
+    old_numbers = re.findall(r"\|\s*\*\*(\d+)\*\*\s*\|", old_block)
+    new_numbers = [
+        str(counts["transactions"]),
+        str(counts["acc_balance_snapshot_register"]),
+        str(counts["system_verification_log"]),
+        str(counts["staging_transactions"]),
+    ]
+    return old_numbers != new_numbers
+
+
 def build_markdown_block(counts: dict) -> str:
     now = datetime.now(ZoneInfo("Asia/Almaty")).strftime("%d.%m.%Y %H:%M:%S")
     block = f"""{START_MARKER}
@@ -78,14 +104,13 @@ _Updated daily at 00:00 (Pavlodar, Astana) via APScheduler (Reflex PWA backend)_
 {END_MARKER}"""
     return block
 
+
 def update_readme_metrics(force: bool = False):
-    # 1. Проверка дебаунса через БД вместо файла
     interval = GIT_DEBOUNCE_SEC if force else MIN_INTERVAL_SEC
     if not can_run_debounced("readme_metrics_updater", interval):
         logger.info(f"README CRON: скип по дебаунсу из БД (< {interval}с, force={force})")
         return False
 
-    # 2. Регистрация старта в БД
     trigger = "MANUAL_FORCE" if force else "SCHEDULED"
     run_id = start_run("readme_metrics_updater", trigger=trigger)
 
@@ -100,6 +125,13 @@ def update_readme_metrics(force: bool = False):
             return False
 
         content = README_PATH.read_text(encoding="utf-8")
+
+        # Пропускаем перезапись и пуш, если цифры не поменялись
+        if not has_readme_counts_changed(content, counts):
+            logger.info("README CRON: цифры не изменились, пропуск сохранения и пуша.")
+            finish_run(run_id, status="SUCCESS", details={"counts": counts, "skipped_push": True, "reason": "no_changes"})
+            return True
+
         new_block = build_markdown_block(counts)
 
         if START_MARKER in content and END_MARKER in content:
@@ -113,12 +145,12 @@ def update_readme_metrics(force: bool = False):
         logger.info(f"README updated successfully: {README_PATH}")
 
         now_str = datetime.now(ZoneInfo("Asia/Almaty")).strftime("%d.%m.%Y %H:%M:%S")
+        # Вызов run_git_push автоматически встанет в общую очередь через fcntl.flock
         pushed = run_git_push(
             files_to_add=["README.md"],
             commit_message=f"docs(readme): auto-update metrics {now_str}"
         )
 
-        # 3. Фиксация результата в БД вместо записи в LAST_RUN_FILE
         if pushed:
             finish_run(run_id, status="SUCCESS", details={"counts": counts, "git_pushed": True})
         else:
@@ -130,6 +162,7 @@ def update_readme_metrics(force: bool = False):
     except Exception as e:
         finish_run(run_id, status="FAILED", exit_code=1, details={"error": str(e)})
         raise
+
 
 if __name__ == "__main__":
     update_readme_metrics(force=True)
