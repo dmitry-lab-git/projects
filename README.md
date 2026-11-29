@@ -1,12 +1,12 @@
 <!-- LEDGER_METRICS_START -->
-## 📊 Ledger SystemMetrics (auto-updated: 28.11.2026 00:00:00)
+## 📊 Ledger SystemMetrics (auto-updated: 30.11.2026 00:00:00)
 
 | Metric | Value | Description |
 |--------|-------|-------------|
-| **Current transaction count** | **2201** | `public.transactions` |
-| **Account reconciliation statements** | **160** | `public.acc_balance_snapshot_register` |
-| **Verified states** | **10** | `reports.system_verification_log` since 13.10.2026 |
-| **PWA Staging stream** | **344** | `audit.staging_transactions` |
+| **Current transaction count** | **2210** | `public.transactions` |
+| **Account reconciliation statements** | **163** | `public.acc_balance_snapshot_register` |
+| **Verified states** | **11** | `reports.system_verification_log` since 13.10.2026 |
+| **PWA Staging stream** | **352** | `audit.staging_transactions` |
 
 > Balance formula: `balance(i+1) = balance(i) + sum(i) * AccountEffect(TypeID)`
 
