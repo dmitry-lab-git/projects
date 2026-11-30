@@ -15,130 +15,24 @@
     <title>Digital Living Room — Home OS</title>
 
     <!-- Favicon / Icons -->
-    <link rel="icon" type="image/png" sizes="16x16" href="/projects/assets/icons/favicon-16x16.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="/projects/assets/icons/favicon-32x32.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="/projects/assets/icons/apple-touch-icon-180.png">
-    <link rel="icon" type="image/png" sizes="512x512" href="/projects/assets/icons/dl-mark-primary-512.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16x16.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon-180.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/dl-mark-primary-512.png">
 
-    <!-- Open Graph для Threads -->
+    <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://dmitry-lab-git.github.io/projects/">
     <meta property="og:title" content="Digital Living Room">
     <meta property="og:description" content="Digital Living Room — проекты, инструменты и эксперименты Dmitry Lab.">
-    <meta property="og:image" content="https://dmitry-lab-git.github.io/projects/assets/icons/dl-avatar-1080.png">
+    <meta property="og:image" content="assets/icons/dl-avatar-1080.png">
     <meta property="og:image:width" content="1080">
     <meta property="og:image:height" content="1080">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:image" content="https://dmitry-lab-git.github.io/projects/assets/icons/dl-avatar-1080.png">
+    <meta name="twitter:image" content="assets/icons/dl-avatar-1080.png">
 
-    <meta name="theme-color" content="#00B8A9">
-    
+    <meta name="theme-color" content="#0F766E">
     <link rel="stylesheet" href="styles.css">
-    <style>
-        body {
-            margin: 0;
-            padding: 0;
-            overflow-x: hidden;
-            max-width: 100vw;
-            box-sizing: border-box;
-            background-color: #0b0f19;
-            color: #f8fafc;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        }
-
-        /* Sticky OS Statusbar */
-        #os-statusbar {
-            position: sticky;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 9999;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            min-height: 38px;
-            padding: 0 16px;
-            background: rgba(15, 23, 42, 0.95);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            font-family: monospace;
-            box-sizing: border-box;
-            width: 100%;
-        }
-
-        #version-meta {
-            font-size: 9px;
-            opacity: 0.65;
-            letter-spacing: 0.05em;
-            white-space: nowrap;
-        }
-
-        #live-indicator {
-            font-size: 11px;
-            text-align: right;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            white-space: nowrap;
-        }
-
-        .live-dot {
-            width: 8px;
-            height: 8px;
-            background-color: #22c55e;
-            border-radius: 50%;
-            display: inline-block;
-            box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
-            animation: pulse-dot 2s infinite;
-        }
-
-        @keyframes pulse-dot {
-            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
-            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(34, 197, 94, 0); }
-            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-        }
-
-        /* Оформление футера карточки с точкой и датой */
-        .card-footer-meta {
-            margin-top: 16px;
-            padding-top: 8px;
-            border-top: 1px dashed rgba(255, 255, 255, 0.08);
-            font-size: 0.8rem;
-            color: #94a3b8;
-            text-align: right;
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 6px;
-        }
-
-        .card-footer-meta .live-dot {
-            width: 6px;
-            height: 6px;
-            box-shadow: 0 0 6px rgba(34, 197, 94, 0.6);
-            animation: pulse-dot 2s infinite;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 16px;
-            padding-top: 24px;
-            box-sizing: border-box;
-        }
-
-        /* Мобильный адаптив: разведение версии и синхронизации по углам с достаточным отступом */
-        @media (max-width: 650px) {
-            #os-statusbar {
-                padding: 6px 14px;
-                gap: 16px;
-            }
-            #version-meta { font-size: 8.5px; }
-            #live-indicator { font-size: 9.5px; }
-            .container { padding-top: 16px; }
-        }
-    </style>
 </head>
 <body>
 
@@ -152,18 +46,27 @@
 </div>
 
 <div class="container">
-    <header style="margin-bottom: 24px;">
-        <h1 style="font-size: 1.6rem; margin: 0 0 4px 0;">🏛️ Digital Living Room — Home OS</h1>
-        <p style="margin: 0; color: #94a3b8; font-size: 0.9rem;">Ecosystem Management & Analytics Central Hub <span style="opacity: 0.7;">(Est. October 27, 2026)</span></p>
+    <header>
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px;">
+            <img src="assets/icons/dl-mark-primary-512.png" alt="Dmitry Lab" width="32" height="32">
+            <span style="font-family: var(--font-mono); font-size: 12px; font-weight: 600; color: #0F766E;">DMITRY LAB · GUIDELINE v1.2</span>
+        </div>
+        <h1>Digital Living Room — Home OS</h1>
+        <p>Ecosystem Management &amp; Analytics Central Hub <span>(Est. October 27, 2026)</span></p>
     </header>
+
+    <div class="status-banner status-banner--mint">
+        <span><strong>System Mode:</strong> Consolidated Design System v1.2 · Active Telemetry</span>
+        <span class="badge-period">PUBLISHED</span>
+    </div>
 
     <div class="grid">
         <!-- 1. Digital Core -->
         <div class="card digital">
             <div>
-                <h2>📊 Digital (Core & Ledger)</h2>
+                <h2>Digital (Core &amp; Ledger)</h2>
                 <ul class="metric-list">
-                    <li><span class="metric-label">Transactions (public.transactions):</span> <span id="tx-count" class="val">2,175</span></li>
+                    <li class="is-highlight"><span class="metric-label">Transactions (public.transactions):</span> <span id="tx-count" class="val text-teal-dark">2,175</span></li>
                     <li><span class="metric-label">Balance Snapshots:</span> <span class="val">156</span></li>
                     <li><span class="metric-label">Verified States:</span> <span class="val">8</span></li>
                     <li><span class="metric-label">PWA Staging Flow:</span> <span class="val">320</span></li>
@@ -171,31 +74,31 @@
             </div>
             <div class="card-footer-meta">
                 <span class="live-dot"></span>
-                <span>auto-updated: <span class="timestamp">--</span></span>
+                <span><span class="timestamp">--</span></span>
             </div>
         </div>
 
         <!-- 2. Gardening -->
         <div class="card gardening">
             <div>
-                <h2>🌿 Gardening</h2>
+                <h2>Gardening</h2>
                 <ul class="metric-list">
                     <li><span class="metric-label">Total Flowers:</span> <span id="gardening-total-flowers" class="val">18 units</span></li>
-                    <li><span class="metric-label">Flowering Count:</span> <span id="gardening-flowering-count" class="val" style="color: var(--accent-green);">5 units</span></li>
+                    <li class="is-highlight"><span class="metric-label">Flowering Count:</span> <span id="gardening-flowering-count" class="val text-teal-dark">5 units</span></li>
                     <li><span class="metric-label">Seeds Germinating:</span> <span id="gardening-seeds-germinating" class="val">2 units</span></li>
                     <li><span class="metric-label">Free Construction Boxes:</span> <span id="gardening-free-const-boxes" class="val">1 unit</span></li>
                 </ul>
             </div>
             <div class="card-footer-meta">
                 <span class="live-dot"></span>
-                <span>auto-updated: <span class="timestamp">--</span></span>
+                <span><span class="timestamp">--</span></span>
             </div>
         </div>
 
         <!-- 3. Textile -->
         <div class="card textile">
             <div>
-                <h2>🧵 Textile</h2>
+                <h2>Textile</h2>
                 <ul class="metric-list">
                     <li><span class="metric-label">Implemented Projects:</span> <span class="val">52</span></li>
                     <li><span class="metric-label">Finished Products:</span> <span class="val">66</span></li>
@@ -204,24 +107,24 @@
             </div>
             <div class="card-footer-meta">
                 <span class="live-dot"></span>
-                <span>auto-updated: <span class="timestamp">--</span></span>
+                <span><span class="timestamp">--</span></span>
             </div>
         </div>
 
         <!-- 4. Repair & DIY -->
         <div class="card repair">
             <div>
-                <h2>🛠️ Repair & DIY</h2>
+                <h2>Repair &amp; DIY</h2>
                 <ul class="metric-list">
                     <li><span class="metric-label">Total Projects:</span> <span id="repair-total-projects" class="val">23</span></li>
-                    <li><span class="metric-label">Completed Projects:</span> <span id="repair-completed-projects" class="val" style="color: var(--accent-green);">22</span></li>
+                    <li class="is-highlight"><span class="metric-label">Completed Projects:</span> <span id="repair-completed-projects" class="val text-teal-dark">22</span></li>
                     <li><span class="metric-label">Planning Projects:</span> <span id="repair-planning-projects" class="val">1</span></li>
                     <li><span class="metric-label">Outsourced Count:</span> <span id="repair-outsourced-count" class="val">8</span></li>
                 </ul>
             </div>
             <div class="card-footer-meta">
                 <span class="live-dot"></span>
-                <span>auto-updated: <span class="timestamp">--</span></span>
+                <span><span class="timestamp">--</span></span>
             </div>
         </div>
 
@@ -229,13 +132,13 @@
         <div class="card card-full materials recycling-card">
             <div>
                 <h2>
-                    <span class="card-title-group">♻️ Material & Resource Accounting (Disposal Summary)</span>
-                    <span class="badge-period">📅 November 2026</span>
+                    <span class="card-title-group">Material &amp; Resource Accounting (Disposal Summary)</span>
+                    <span class="badge-period">November 2026</span>
                 </h2>
 
                 <div class="waste-grid">
                     <div class="waste-col" id="col-resource">
-                        <div class="waste-col-header">📦 By Resource</div>
+                        <div class="waste-col-header">By Resource</div>
                         <table>
                             <colgroup><col><col><col></colgroup>
                             <thead>
@@ -248,7 +151,7 @@
                             <tbody id="by-resource">
                                 <tr>
                                     <td>Food waste, solid form</td>
-                                    <td style="color: var(--accent-teal);">16.000 kg</td>
+                                    <td class="text-teal-dark">16.000 kg</td>
                                     <td>6 units</td>
                                 </tr>
                                 <tr>
@@ -281,7 +184,7 @@
                     </div>
 
                     <div class="waste-col" id="col-point">
-                        <div class="waste-col-header">📍 By Disposal Point</div>
+                        <div class="waste-col-header">By Disposal Point</div>
                         <table>
                             <colgroup><col><col><col></colgroup>
                             <thead>
@@ -324,12 +227,12 @@
             </div>
             <div class="card-footer-meta">
                 <span class="live-dot"></span>
-                <span>auto-updated: <span class="timestamp">--</span></span>
+                <span><span class="timestamp">--</span></span>
             </div>
         </div>
     </div>
 
-    <!-- Эргономичный футер с бейджами -->
+    <!-- Футер страницы -->
     <footer class="site-footer">
         <div class="footer-top">
             <span>Digital Living Room © 2026</span>
@@ -340,8 +243,8 @@
             <span class="badge">since July 2, 2023</span>
         </div>
         <div class="links">
-            <a href="https://github.com/dmitry-lab-git/Projects" target="_blank">GitHub</a> · 
-            <a href="https://www.instagram.com/dmitry_lab_social/" target="_blank">Instagram</a> · 
+            <a href="https://github.com/dmitry-lab-git/Projects" target="_blank">GitHub</a> ·
+            <a href="https://www.instagram.com/dmitry_lab_social/" target="_blank">Instagram</a> ·
             <a href="https://www.facebook.com/profile.php?id=61595870971588" target="_blank">Facebook</a>
         </div>
         <div class="tech" id="footer-tech-line">
