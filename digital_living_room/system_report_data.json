@@ -1,9 +1,9 @@
 {
     "digital": {
-        "transactions": "2201",
-        "balance_snapshots": "160",
-        "verified_states": "10",
-        "pwa_staging_flow": "344"
+        "transactions": "2210",
+        "balance_snapshots": "163",
+        "verified_states": "11",
+        "pwa_staging_flow": "352"
     },
     "textile": {
         "projects_implemented": "52",
@@ -229,5 +229,5 @@
         "uvr": "UVR-057",
         "date": "2026-11-29"
     },
-    "updated_at": "29.11.2026 14:10:04"
+    "updated_at": "30.11.2026 20:10:22"
 }
