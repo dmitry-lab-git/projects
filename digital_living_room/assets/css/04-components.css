@@ -1,0 +1,200 @@
+/* Статусные плашки */
+.status-banner {
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.status-banner--mint {
+    background-color: var(--mint-surface);
+    border: 1px solid var(--aqua-border);
+    color: var(--accent-teal-hover);
+}
+
+.status-banner--amber {
+    background-color: var(--amber-surface);
+    border-left: 4px solid var(--amber-accent);
+    border-top: 1px solid rgba(217, 119, 6, 0.25);
+    border-right: 1px solid rgba(217, 119, 6, 0.25);
+    border-bottom: 1px solid rgba(217, 119, 6, 0.25);
+    color: var(--amber-text);
+}
+
+/* Карточки */
+.card {
+    grid-column: span 6;
+    min-width: 0;
+    background-color: var(--surface-bg);
+    border-radius: 8px;
+    padding: 24px;
+    border: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    border-color: var(--accent-teal);
+    box-shadow: 0 10px 24px -12px rgba(15, 118, 110, 0.22);
+}
+
+.card-full {
+    grid-column: 1 / -1;
+}
+
+.card h2 {
+    margin-top: 0;
+    margin-bottom: 18px;
+    padding: 2px 0 2px 14px;
+    border-left: 4px solid var(--accent-teal);
+    font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+    line-height: 1.28;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-weight: 600;
+    color: var(--text-main);
+    overflow-wrap: break-word;
+}
+
+.card h3 {
+    margin: 0 0 12px;
+    font-size: 1.125rem;
+    line-height: 1.35;
+    font-weight: 600;
+    color: var(--accent-teal);
+}
+
+.card-title-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* Списки метрик */
+.metric-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 12px 0;
+}
+
+.metric-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding: 12px 10px;
+    margin: 0 -10px;
+    border-radius: 6px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 1rem;
+    line-height: 1.45;
+    transition: background-color 0.15s ease;
+}
+
+.metric-list li:hover {
+    background-color: var(--mint-surface);
+}
+
+.metric-list li:last-child {
+    border-bottom: none;
+}
+
+.metric-list li.is-highlight {
+    background-color: var(--mint-surface);
+    border: 1px solid var(--aqua-border);
+    padding: 11px 12px;
+    margin: 4px -10px;
+}
+
+.metric-label {
+    color: var(--text-muted);
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.val {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-main);
+    text-align: right;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.val.wrap {
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+/* Бейджи */
+.badge-period {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    background-color: var(--mint-surface);
+    border: 1px solid var(--aqua-border);
+    padding: 4px 10px;
+    border-radius: 8px;
+    color: var(--accent-teal-hover);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.badge-amber {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    background-color: var(--amber-surface);
+    border: 1px solid var(--amber-accent);
+    padding: 3px 10px;
+    border-radius: 8px;
+    color: var(--amber-text);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+/* Футер карточки */
+.card-footer-meta {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: right;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.card-footer-meta .live-dot {
+    width: 6px;
+    height: 6px;
+    box-shadow: none;
+}
+
+/* Студийный контейнер для предметной фотографии */
+.product-photo-frame {
+    background-color: var(--studio-gray);
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}

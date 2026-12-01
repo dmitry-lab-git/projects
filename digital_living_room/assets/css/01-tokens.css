@@ -1,0 +1,28 @@
+@import url('https://googleapis.com');
+
+:root {
+    /* Surfaces & Backgrounds */
+    --bg-color: #F8FAFC;
+    --surface-bg: #FFFFFF;
+    --mint-surface: #F0FDFA;
+    --amber-surface: #FEF3C7;
+
+    /* Accents & Borders */
+    --accent-teal: #0F766E;
+    --accent-teal-hover: #115E59;
+    --aqua-border: #99F6E4;
+    --amber-accent: #D97706;
+    --border-subtle: #E2E8F0;
+
+    /* Typography Colors */
+    --text-main: #1E293B;
+    --text-muted: #475569;
+    --amber-text: #92400E;
+
+    /* Specialized Studio Background (Photo Only) */
+    --studio-gray: #7A7A7A;
+
+    /* Fonts */
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}

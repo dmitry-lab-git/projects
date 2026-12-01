@@ -32,7 +32,7 @@
     <meta name="twitter:image" content="assets/icons/dl-avatar-1080.png">
 
     <meta name="theme-color" content="#0F766E">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="assets/css/main.css">
 </head>
 <body>
 
@@ -129,107 +129,7 @@
         </div>
 
         <!-- 5. Material & Resource Accounting -->
-        <div class="card card-full materials recycling-card">
-            <div>
-                <h2>
-                    <span class="card-title-group">Material &amp; Resource Accounting (Disposal Summary)</span>
-                    <span class="badge-period">November 2026</span>
-                </h2>
-
-                <div class="waste-grid">
-                    <div class="waste-col" id="col-resource">
-                        <div class="waste-col-header">By Resource</div>
-                        <table>
-                            <colgroup><col><col><col></colgroup>
-                            <thead>
-                                <tr>
-                                    <th>Resource / Material</th>
-                                    <th>Mass</th>
-                                    <th>Quantity</th>
-                                </tr>
-                            </thead>
-                            <tbody id="by-resource">
-                                <tr>
-                                    <td>Food waste, solid form</td>
-                                    <td class="text-teal-dark">16.000 kg</td>
-                                    <td>6 units</td>
-                                </tr>
-                                <tr>
-                                    <td>Other waste (kitchen)</td>
-                                    <td>1.800 kg</td>
-                                    <td>6 units</td>
-                                </tr>
-                                <tr>
-                                    <td>Plastic</td>
-                                    <td>0.900 kg</td>
-                                    <td>4 units</td>
-                                </tr>
-                                <tr>
-                                    <td>Waste textile</td>
-                                    <td>0.850 kg</td>
-                                    <td>1 unit</td>
-                                </tr>
-                                <tr>
-                                    <td>Glass</td>
-                                    <td>0.569 kg</td>
-                                    <td>1 unit</td>
-                                </tr>
-                                <tr>
-                                    <td>Paper waste</td>
-                                    <td>0.412 kg</td>
-                                    <td>2 units</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div class="waste-col" id="col-point">
-                        <div class="waste-col-header">By Disposal Point</div>
-                        <table>
-                            <colgroup><col><col><col></colgroup>
-                            <thead>
-                                <tr>
-                                    <th>Disposal Point</th>
-                                    <th>Mass</th>
-                                    <th>Quantity</th>
-                                </tr>
-                            </thead>
-                            <tbody id="by-point">
-                                <tr>
-                                    <td>Household waste container (MSW)</td>
-                                    <td>18.650 kg</td>
-                                    <td>13 units</td>
-                                </tr>
-                                <tr>
-                                    <td>Plastic recycling container</td>
-                                    <td>0.650 kg</td>
-                                    <td>3 units</td>
-                                </tr>
-                                <tr>
-                                    <td>Collection point in Batyr Mall SEC</td>
-                                    <td>0.569 kg</td>
-                                    <td>1 unit</td>
-                                </tr>
-                                <tr>
-                                    <td>Collection point in Batyr Mall SEC</td>
-                                    <td>0.412 kg</td>
-                                    <td>2 units</td>
-                                </tr>
-                                <tr>
-                                    <td>Collection point in Batyr Mall SEC</td>
-                                    <td>0.250 kg</td>
-                                    <td>1 unit</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-            <div class="card-footer-meta">
-                <span class="live-dot"></span>
-                <span><span class="timestamp">--</span></span>
-            </div>
-        </div>
+        <div id="disposal-slot" class="card card-full materials recycling-card"></div>
     </div>
 
     <!-- Футер страницы -->
@@ -253,6 +153,6 @@
     </footer>
 </div>
 
-<script src="script.js"></script>
+<script src="assets/js/main.js" defer></script>
 </body>
 </html>

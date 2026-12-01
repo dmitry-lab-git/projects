@@ -1,0 +1,75 @@
+.waste-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+    margin-top: 12px;
+}
+
+.waste-col {
+    min-width: 0;
+}
+
+.waste-col-header {
+    color: var(--accent-teal-hover);
+    background-color: var(--mint-surface);
+    border: 1px solid var(--aqua-border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 0.75rem;
+    margin-bottom: 12px;
+}
+
+.waste-col table {
+    table-layout: auto;
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.waste-col th {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+}
+
+.waste-col th:first-child,
+.waste-col td:first-child {
+    width: auto;
+    padding-right: 8px;
+    overflow-wrap: break-word;
+    word-break: normal;
+}
+
+.waste-col th:nth-child(2),
+.waste-col th:nth-child(3),
+.waste-col td:nth-child(2),
+.waste-col td:nth-child(3) {
+    width: 1%;
+    padding-left: 12px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.waste-col td {
+    padding-block: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.875rem;
+    line-height: 1.38;
+    color: var(--text-main);
+    vertical-align: top;
+}
+
+.waste-col tbody tr:hover td {
+    background-color: var(--bg-color);
+}
+
+.waste-col td:nth-child(2),
+.waste-col td:nth-child(3) {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
