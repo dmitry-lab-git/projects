@@ -3,7 +3,7 @@
         "transactions": "2210",
         "balance_snapshots": "163",
         "verified_states": "11",
-        "pwa_staging_flow": "354"
+        "pwa_staging_flow": "355"
     },
     "textile": {
         "projects_implemented": "52",
@@ -65,6 +65,30 @@
                 "utilized_at": "2026-12-02 00:00:00",
                 "disposal_point_name": "Municipal waste container (MSW)",
                 "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Other waste (kitchen)",
+                "resource_type": "Non-recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.15,
+                "utilized_at": "2026-12-06 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Food waste, solid",
+                "resource_type": "Organic",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 2.2,
+                "utilized_at": "2026-12-06 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
             }
         ]
     },
@@ -73,5 +97,5 @@
         "uvr": "UVR-060",
         "date": "2026-12-03"
     },
-    "updated_at": "05.12.2026 12:20:31"
+    "updated_at": "06.12.2026 20:53:54"
 }
