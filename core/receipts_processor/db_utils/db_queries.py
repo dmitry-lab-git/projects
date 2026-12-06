@@ -8,12 +8,35 @@ QUERIES = {
     "GET_FILE_ID_BY_PATH": """
         SELECT id FROM processing.source_files WHERE file_path = %s
     """,
+    "GET_FILE_AND_BLOB_STATUS_BY_HASH": """
+        SELECT 
+            sf.id,
+            EXISTS(
+                SELECT 1 FROM processing.source_file_blobs b WHERE b.source_file_id = sf.id
+            ) AS has_blob
+        FROM processing.source_files sf
+        WHERE sf.file_hash = %s
+        LIMIT 1;
+    """,
     "INSERT_SOURCE_FILE": """
         INSERT INTO processing.source_files 
         (id, file_name, file_path, file_size, file_hash, status_id, reject_reason, created_at, upload_date) 
         VALUES (%s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, %s)
         ON CONFLICT (file_hash) DO NOTHING
         RETURNING id
+    """,
+    "INSERT_SOURCE_FILE_BLOB": """
+        INSERT INTO processing.source_file_blobs (
+            source_file_id,
+            compressed_data,
+            mime_type,
+            original_size,
+            compressed_size,
+            compression_ratio,
+            is_protected
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (source_file_id) DO NOTHING;
     """,
     "GET_NEXT_UNPROCESSED_FILE": """
         SELECT id, file_path 
