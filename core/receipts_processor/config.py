@@ -1,18 +1,13 @@
 import os
-from dotenv import load_dotenv
 
-# Загружаем переменные из .env
-dotenv_path = '/home/fujitsu-u745/Projects/secure_folder/receipts_processor/.env'
-load_dotenv(dotenv_path=dotenv_path)
+# Профили проектов в Vault (platform_meta.vault)
+VAULT_PROJECT = os.getenv("RECEIPTS_DB_PROFILE", "receipts_processor")
+GEMINI_SECRET_PROJECT = os.getenv("GEMINI_SECRET_PROFILE", VAULT_PROJECT)
 
-# Путь к данным
-RAW_DATA_PATH = os.path.abspath(os.getenv("RAW_DATA_PATH", "./data"))
-
-# Конфигурация БД (предполагаем наличие соответствующих переменных в .env)
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_NAME = os.getenv("DB_NAME", "receipts_db")
-DB_USER = os.getenv("DB_USER", "receipt_processor_svc")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
+# Директории по умолчанию (могут переопределяться аргументами run_receipts_pipeline)
+DEFAULT_INPUT_DIR = os.path.abspath(os.getenv("RECEIPTS_INPUT_DIR", "./data/input"))
+DEFAULT_TEMP_DIR = os.path.abspath(os.getenv("RECEIPTS_TEMP_DIR", "./data/temp"))
+DEFAULT_OUTPUT_DIR = os.path.abspath(os.getenv("RECEIPTS_OUTPUT_DIR", "./data/output"))
 
 # Константы
 VALID_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.pdf', '.webp')

@@ -1,33 +1,35 @@
-import os
-import uuid
 import datetime
-from core.db_utils.db_access import get_status_id, db_execute, db_fetch_val, get_db_connection
 import hashlib
-from receipts_processor.config import RAW_DATA_PATH, VALID_EXTENSIONS
-from dotenv import load_dotenv
+import logging
+import os
+import shutil
 import time
-
+import uuid
 
 import magic  # pip install python-magic
 from PIL import Image  # pip install Pillow
 from pypdf import PdfReader
 
-
-
+from core.db_utils.db_access import db_execute, db_fetch_val, get_status_id
+from db_connection import get_conn
 from receipts_processor.config import (
-    VALID_EXTENSIONS,
-    SCHEMA_NAME,
+    DEFAULT_INPUT_DIR,
+    DEFAULT_TEMP_DIR,
     STATUS_READY,
     STATUS_REJECTED,
     STATUS_UNREADABLE,
+    VALID_EXTENSIONS,
+    VAULT_PROJECT,
 )
+
+
 def validate_file(file_path, file_hash, conn):
     try:
         # 0. Первичная проверка расширения по белому списку
         if not file_path.lower().endswith(VALID_EXTENSIONS):
             return STATUS_REJECTED, f'Unsupported extension: {file_path.split(".")[-1]}'
 
-        # 1. Глобальный дубликат (запрос выполняется в схеме SCHEMA_NAME)
+        # 1. Глобальный дубликат
         if db_fetch_val(conn, "CHECK_FINISHED_BY_HASH", (file_hash,)):
             return STATUS_REJECTED, 'Global Duplicate'
 
@@ -37,7 +39,7 @@ def validate_file(file_path, file_hash, conn):
 
         # 3. MIME-type через сигнатуру
         file_mime = magic.from_file(file_path, mime=True)
-        
+
         SUPPORTED_IMAGES = {'image/jpeg', 'image/png', 'image/webp'}
         SUPPORTED_DOCS = {'application/pdf'}
 
@@ -61,6 +63,7 @@ def validate_file(file_path, file_hash, conn):
     except Exception as e:
         return STATUS_UNREADABLE, f'Parser crash: {type(e).__name__} - {str(e)}'
 
+
 def calculate_hash(file_path):
     sha256 = hashlib.sha256()
     with open(file_path, 'rb') as f:
@@ -68,57 +71,69 @@ def calculate_hash(file_path):
             sha256.update(chunk)
     return sha256.hexdigest()
 
-def index_files(conn, folder_path):
-    """Сканирует папку и добавляет/обновляет файлы в source_files."""
-    ready_status = get_status_id(conn, 'source_files', 'READY_TO_SEND')
-    files = [f for f in os.listdir(folder_path) if f.lower().endswith(VALID_EXTENSIONS)]
-    print(f"Найдено файлов для индексации: {len(files)}")
-    
-    for filename in files:
-        file_path = os.path.abspath(os.path.join(folder_path, filename))
-        file_hash = calculate_hash(file_path)
-        file_size = os.path.getsize(file_path)
-        
-        # 1. Проверка наличия (уже в БД)
-        if db_fetch_val(conn, "GET_FILE_ID_BY_PATH", (file_path,)):
-            print(f"Файл уже проиндексирован: {filename}")
-            continue
-        
-        # 2. Валидация
-        status_code, reason = validate_file(file_path, file_hash, conn)
-        status_id = get_status_id(conn, 'source_files', status_code)
-        
-        file_date = datetime.datetime.fromtimestamp(os.path.getmtime(file_path)).date()
 
-        # 3. Вставка
+def build_uuid_dest_path(target_dir, original_filename, file_uuid):
+    """Формирует путь назначения в target_dir с именем <file_uuid><ext>."""
+    os.makedirs(target_dir, exist_ok=True)
+    _, ext = os.path.splitext(original_filename)
+    uuid_filename = f"{file_uuid}{ext.lower()}"
+    return uuid_filename, os.path.abspath(os.path.join(target_dir, uuid_filename))
+
+
+def index_files(conn, input_dir, temp_dir):
+    """Сканирует input_dir, регистрирует файлы в source_files под именем UUID и перемещает их в temp_dir."""
+    input_dir = os.path.abspath(input_dir)
+    temp_dir = os.path.abspath(temp_dir)
+    os.makedirs(input_dir, exist_ok=True)
+    os.makedirs(temp_dir, exist_ok=True)
+
+    files = [
+        f for f in os.listdir(input_dir)
+        if os.path.isfile(os.path.join(input_dir, f)) and f.lower().endswith(VALID_EXTENSIONS)
+    ]
+    logging.info(f"Найдено файлов во входной папке ({input_dir}): {len(files)}")
+
+    for filename in files:
+        src_path = os.path.abspath(os.path.join(input_dir, filename))
+        file_uuid = str(uuid.uuid4())
+        uuid_filename, temp_path = build_uuid_dest_path(temp_dir, filename, file_uuid)
+
+        file_hash = calculate_hash(src_path)
+        file_size = os.path.getsize(src_path)
+        file_date = datetime.datetime.fromtimestamp(os.path.getmtime(src_path)).date()
+
+        # 1. Валидация
+        status_code, reason = validate_file(src_path, file_hash, conn)
+        status_id = get_status_id(conn, 'source_files', status_code)
+
+        # 2. Запись в БД + перемещение во временную папку под именем UUID
         try:
-            db_execute(conn, "INSERT_SOURCE_FILE", (
-                str(uuid.uuid4()),    # id
-                filename,             # file_name
-                file_path,            # file_path
-                file_size,            # file_size
-                file_hash,            # file_hash
-                status_id,            # status_id
-                reason,               # reject_reason
-                file_date             # upload_date
-            ))
-            conn.commit()
-            print(f"Индексирован: {filename} (Статус: {status_code})")
-            time.sleep(0.1)
+            with conn.transaction():
+                db_execute(conn, "INSERT_SOURCE_FILE", (
+                    file_uuid,
+                    uuid_filename,
+                    temp_path,
+                    file_size,
+                    file_hash,
+                    status_id,
+                    reason,
+                    file_date,
+                ))
+            shutil.move(src_path, temp_path)
+
+            logging.info(f"Индексирован: {filename} -> {uuid_filename} (Статус: {status_code})")
+            time.sleep(0.05)
         except Exception as e:
-            conn.rollback()
-            print(f"Ошибка при вставке {filename}: {e}")
-            time.sleep(1)
+            logging.error(f"Ошибка при индексации/перемещении {filename}: {e}")
+            time.sleep(0.5)
             continue
+
 
 if __name__ == "__main__":
-    conn = get_db_connection()
+    logging.basicConfig(level=logging.INFO, force=True)
     try:
-        index_files(conn, RAW_DATA_PATH)
-        conn.commit()
-        print("Индексация завершена успешно.")
-    except Exception as e:
-        print(f"Критическая ошибка индексации: {e}")
-        conn.rollback()
+        with get_conn(VAULT_PROJECT) as conn:
+            index_files(conn, DEFAULT_INPUT_DIR, DEFAULT_TEMP_DIR)
+        logging.info("Индексация завершена успешно.")
     finally:
-        conn.close()
+        close_all_pools()

@@ -46,6 +46,19 @@ def _is_conn_closed(conn) -> bool:
     return bool(closed) if isinstance(closed, bool) else (closed != 0)
 
 
+def _in_managed_transaction(conn) -> bool:
+    """Проверяет, открыта ли уже транзакция (в т.ч. через with conn.transaction())."""
+    # psycopg (v3): conn.info.transaction_status != 0 (0 == IDLE)
+    info = getattr(conn, "info", None)
+    if info is not None and hasattr(info, "transaction_status"):
+        return info.transaction_status != 0
+    # psycopg2: conn.get_transaction_status() != 0
+    if hasattr(conn, "get_transaction_status"):
+        return conn.get_transaction_status() != 0
+    return False
+
+
+
 def _validate_connection(conn):
     """Проверяет состояние соединения с паузой при ошибке (psycopg v3 и psycopg2)."""
     if _is_conn_closed(conn):
@@ -99,12 +112,15 @@ def db_execute_update(conn, query_key, params=()):
     """Выполняет UPDATE/DELETE."""
     conn = _validate_connection(conn)
     query = QueryRegistry.get(query_key)
+    managed = _in_managed_transaction(conn)
     try:
         with conn.cursor() as cur:
             cur.execute(query, params)
-        conn.commit()
+        if not managed:
+            conn.commit()
     except Exception as e:
-        conn.rollback()
+        if not managed:
+            conn.rollback()
         logging.error(f"DB Update Error: {e}")
         raise
 
@@ -113,6 +129,7 @@ def db_execute(conn, query_key, params=()):
     """Выполняет запрос INSERT или сложный INSERT/UPDATE, возвращая результат."""
     conn = _validate_connection(conn)
     query = QueryRegistry.get(query_key)
+    managed = _in_managed_transaction(conn)
     try:
         with conn.cursor() as cur:
             cur.execute(query, params)
@@ -121,10 +138,12 @@ def db_execute(conn, query_key, params=()):
                 val = result[0] if result else None
             else:
                 val = True
-        conn.commit()
+        if not managed:
+            conn.commit()
         return val
     except Exception as e:
-        conn.rollback()
+        if not managed:
+            conn.rollback()
         logging.error(f"DB Execute Error: {e}")
         raise
 
