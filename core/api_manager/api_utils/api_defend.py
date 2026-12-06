@@ -23,9 +23,10 @@ from api_manager.exceptions import (
 current_active_transactions = 0
 
 def block_model(conn, model_name, duration_seconds=1800):
-    from core.db_utils.db_access import db_execute
+    from api_manager.db_utils.db_utils import db_execute
     # Передаем duration_seconds как второй параметр для SQL
     db_execute(conn, "BLOCK_MODEL_QUERY", (model_name, duration_seconds))
+
 
 def reload_config():
     """Чтение настроек из settings.txt."""

@@ -42,7 +42,7 @@ QUERIES = {
         UPDATE processing.api_requests_log
         SET status_id = %s, error_message = %s
         WHERE status_id = %s
-        AND created_at < (NOW() AT TIME ZONE 'UTC' - INTERVAL %s);
+        AND created_at < (NOW() AT TIME ZONE 'UTC' - %s::interval);
     """,
     "CHECK_LOAD": """
     SELECT COUNT(id) 
