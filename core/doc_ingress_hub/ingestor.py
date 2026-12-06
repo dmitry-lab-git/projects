@@ -8,13 +8,22 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from config import (
-    ARCHIVE_STORAGE,
-    INGRESS_ROOT,
-    INGRESS_STORAGE,
-    UNSORTED_DIR_NAME,
-    get_household_conn,
-)
+try:
+    from doc_ingress_hub.config import (
+        ARCHIVE_STORAGE,
+        INGRESS_ROOT,
+        INGRESS_STORAGE,
+        UNSORTED_DIR_NAME,
+        get_household_conn,
+    )
+except ModuleNotFoundError:
+    from config import (
+        ARCHIVE_STORAGE,
+        INGRESS_ROOT,
+        INGRESS_STORAGE,
+        UNSORTED_DIR_NAME,
+        get_household_conn,
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -86,10 +95,10 @@ def ensure_storage_dirs() -> None:
 
 def run_ingestion() -> dict[str, int]:
     """
-    Сканирует Ingress, индексирует метаданные файлов в file_storage.source_files (household)
-    и переносит обычные файлы в ARCHIVE_STORAGE после commit.
+    Сканирует Ingress (кроме зоны чеков receipts_income), индексирует метаданные файлов
+    в file_storage.source_files (household) и переносит обычные файлы в ARCHIVE_STORAGE после commit.
     """
-    stats = {"scanned": 0, "ingested": 0, "duplicates": 0, "errors": 0}
+    stats = {"scanned": 0, "ingested": 0, "duplicates": 0, "errors": 0, "skipped_receipts": 0}
     resolved_root = INGRESS_ROOT.resolve()
 
     if not resolved_root.exists():
@@ -116,8 +125,17 @@ def run_ingestion() -> dict[str, int]:
         unreadable_status_id = get_status_id(conn, "UNREADABLE")
 
         for file_path in files:
-            stats["scanned"] += 1
             zone, is_important = detect_ingress_zone(file_path, resolved_root)
+            if zone.startswith("receipts_income"):
+                stats["skipped_receipts"] += 1
+                logger.info(
+                    "[Ingestor] Пропуск зоны чеков (%s): %s — передаётся в receipts_processor",
+                    zone,
+                    file_path.name,
+                )
+                continue
+
+            stats["scanned"] += 1
             now_naive = datetime.now(timezone.utc).replace(tzinfo=None)
             mime_type = detect_mime_type(file_path)
 
