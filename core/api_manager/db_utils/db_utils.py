@@ -106,47 +106,49 @@ def analyze_historical_health(conn, model_name):
     return True
 
 # --- Логирование БД ---
+def sanitize_utf8(value):
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        value = str(value)
+    return value.encode("utf-8", errors="replace").decode("utf-8")
+
+
 def log_request_start(conn, source_uuid, prompt_text, model_name, tokens, target_name="technical", file_meta=None):
-    # Проверка на дубликат
-    #existing_id = db_fetch_val(conn, "CHECK_DUPLICATE", (source_uuid,))
-    #if existing_id:
-    #    logging.warning(f"[Duplicate] Запрос с source_uuid {source_uuid} уже существует (ID: {existing_id})")
-    #    return existing_id
-    
-    # 1. Гарантируем наличие родительской записи
+    import json
+
     db_execute(conn, "ENSURE_SOURCE_EXTRACTION", (source_uuid, target_name))
-    
-    # 2. Получаем ID статуса
     status_id = get_status_id(conn, 'api_requests', "PENDING")
-    
-    # 3. Разбираем модель
+
     model_parts = model_name.split('-', 1)
     family = model_parts[0]
     version = model_parts[1] if len(model_parts) > 1 else "unknown"
-    start_time = datetime.now(timezone.utc)
-    # 4. Выполняем вставку (json нужен для преобразования dict в строку для JSONB)
-    import json
-    params = (source_uuid, family, version, prompt_text, json.dumps(file_meta) if file_meta else None, status_id, tokens)
+
+    clean_prompt = sanitize_utf8(prompt_text)
+    clean_meta = sanitize_utf8(json.dumps(file_meta)) if file_meta is not None else None
+
+    params = (source_uuid, family, version, clean_prompt, clean_meta, status_id, tokens)
     return db_execute(conn, "LOG_START", params)
+
 
 def log_request_finish(conn, request_id, response_text, status_key, out_tokens, error_msg=None):
     from core.db_utils.db_access import db_execute, get_status_id, db_fetch_val
     from datetime import datetime, timezone
-    
+
     try:
-        # 1. Получаем ID статуса
         status_id = get_status_id(conn, 'api_requests', status_key)
-        
-        # 2. Вычисляем duration_ms (ваша логика)
+
         start_time = db_fetch_val(conn, "GET_START_TIME", (request_id,))
         if start_time is None:
             raise ValueError(f"Не удалось получить время старта для ID: {request_id}")
         duration = int((datetime.now(timezone.utc) - start_time).total_seconds() * 1000)
-        
-        # 3. Выполняем ОДИН UPDATE через централизованный QUERIES
-        params = (response_text or "", status_id, out_tokens, duration, error_msg, request_id)
+
+        clean_response = sanitize_utf8(response_text or "")
+        clean_error = sanitize_utf8(error_msg) if error_msg is not None else None
+
+        params = (clean_response, status_id, out_tokens, duration, clean_error, request_id)
         db_execute(conn, "LOG_FINISH", params)
-        
+
         logging.info(f"Лог завершения записан для ID: {request_id}")
     except Exception as e:
         conn.rollback()
