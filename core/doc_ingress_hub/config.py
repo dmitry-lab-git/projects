@@ -1,39 +1,72 @@
 import os
 from pathlib import Path
-import psycopg2
-from dotenv import load_dotenv
+from db_connection import get_conn, get_cursor
+from db_connection.vault_loader import get_secrets_for_project
 
-# Динамическое определение корня проектов (/home/fujitsu-u745/Projects)
-PROJECTS_ROOT = Path(__file__).resolve().parent.parent.parent
-ENV_PATH = PROJECTS_ROOT / "secure_folder" / "data_ingress" / ".env"
-
-if ENV_PATH.exists():
-    load_dotenv(dotenv_path=ENV_PATH)
-else:
-    raise FileNotFoundError(f"Файл конфигурации .env не найден: {ENV_PATH}")
+# Профили подключений в core.db_connection
+LEDGER_DB_PROFILE = os.getenv("LEDGER_DB_PROFILE", "doc_ingress_hub_ledger")
+HOUSEHOLD_DB_PROFILE = os.getenv("HOUSEHOLD_DB_PROFILE", "doc_ingress_hub")
+VAULT_PROJECT = os.getenv("DOC_INGRESS_VAULT_PROJECT", "doc_ingress_hub")
 
 # Базовые пути (Windows-контур через /mnt/c)
 INGRESS_ROOT = Path("/mnt/c/Personal/Projects/Ingress")
+RECEIPTS_INGRESS_DIR = INGRESS_ROOT / "receipts_income"
+RECEIPTS_IMPORTANT_DIR = RECEIPTS_INGRESS_DIR / "Important"
 ARCHIVE_STORAGE = Path("/mnt/c/Personal/Projects/Archive_Buffer")
+INGRESS_STORAGE = Path("/mnt/c/Personal/Projects/ingress_storage")
+UNSORTED_DIR_NAME = "unsorted"
+
+# Домены классификации и целевые схемы
+ALLOWED_DOMAINS: tuple[str, ...] = (
+    "culina",
+    "gardening",
+    "infrastructure",
+    "medicine",
+    "repair",
+    "texere",
+)
 
 # Политика хранения (Retention Policy)
 RETENTION_DAYS = 90  # Срок хранения обычных файлов в локальном буфере (в днях)
 
-# Параметры сжатия изображений для BLOB-реестра
+# Параметры изображений и поддерживаемых форматов
 MAX_IMAGE_WIDTH = 1400
 JPEG_QUALITY = 78
 SUPPORTED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 
-# Параметры AI-классификации
+# Параметры AI-классификации и обогащения
 TRIAGE_MODEL = "gemini-3.1-flash-lite"
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / "triage.txt"
 
+# Секреты внешних сервисов из Vault (с fallback на окружение)
+_VAULT_SECRETS = get_secrets_for_project(VAULT_PROJECT)
+GEMINI_API_KEY = (
+    (_VAULT_SECRETS.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY", "")).strip()
+)
+if GEMINI_API_KEY:
+    os.environ.setdefault("GEMINI_API_KEY", GEMINI_API_KEY)
+
+
+def get_db_conn(profile: str):
+    """Возвращает контекстный менеджер соединения из пула core.db_connection."""
+    return get_conn(profile)
+
+
+def get_db_cursor(profile: str):
+    """Возвращает контекстный менеджер курсора из пула core.db_connection."""
+    return get_cursor(profile)
+
+
+def get_ledger_conn():
+    """Соединение с БД чеков (ledger)."""
+    return get_conn(LEDGER_DB_PROFILE)
+
+
+def get_household_conn():
+    """Соединение с БД household (file_storage, dicts и доменные схемы)."""
+    return get_conn(HOUSEHOLD_DB_PROFILE)
+
+
 def get_ingress_db_connection():
-    """Создает подключение к PostgreSQL от имени изолированного пользователя data_ingress_worker."""
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        port=os.getenv("DB_PORT", "5432"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASS")
-    )
+    """Совместимость со старыми вызовами: возвращает соединение к БД чеков (ledger)."""
+    return get_conn(LEDGER_DB_PROFILE)

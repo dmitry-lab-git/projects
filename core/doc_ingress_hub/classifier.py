@@ -3,7 +3,11 @@ import logging
 from pathlib import Path
 from api_manager.service import secure_api_call
 from core.db_utils.db_access import get_status_id
-from doc_ingress_hub.config import PROMPT_PATH, TRIAGE_MODEL
+
+try:
+    from doc_ingress_hub.config import PROMPT_PATH, TRIAGE_MODEL, get_ledger_conn
+except ModuleNotFoundError:
+    from config import PROMPT_PATH, TRIAGE_MODEL, get_ledger_conn
 
 MAX_TRIAGE_BATCH = 100  # Предохранитель от бесконечной выборки за один запуск
 
@@ -24,20 +28,35 @@ def _parse_triage_json(raw_text: str) -> dict | None:
         return None
 
 
-def run_ai_triage(conn, client) -> int:
-    """Процесс 2: Защищенная AI-классификация документов (doc_type = 'PENDING')."""
+def _call_api_via_ledger(ledger_conn, client, prompt_text: str, uid_str: str, file_path: str):
+    return secure_api_call(
+        client=client,
+        prompt_text=prompt_text,
+        conn=ledger_conn,
+        source_uuid=uid_str,
+        model_name=TRIAGE_MODEL,
+        target_name="doc_triage",
+        file_path=file_path,
+    )
+
+
+def run_ai_triage(conn, client, ledger_conn=None) -> int:
+    """Процесс 2: AI-классификация документов из household.file_storage.source_files с учётом API в ledger."""
     prompt_text = PROMPT_PATH.read_text(encoding="utf-8")
     classified_count = 0
     seen_ids = set()
 
     with conn.cursor() as cur:
-        cur.execute("""
+        cur.execute(
+            """
             SELECT id, file_path, file_name
-            FROM processing.source_files
+            FROM file_storage.source_files
             WHERE doc_type = 'PENDING'
             ORDER BY created_at ASC
             LIMIT %s
-        """, (MAX_TRIAGE_BATCH,))
+            """,
+            (MAX_TRIAGE_BATCH,),
+        )
         pending_rows = cur.fetchall()
 
     if not pending_rows:
@@ -61,25 +80,26 @@ def run_ai_triage(conn, client) -> int:
         if not file_path or not Path(file_path).exists():
             logging.warning(f"[Classifier] Файл {file_name} отсутствует на диске. Статус -> DELETED.")
             with conn.cursor() as cur:
-                cur.execute("""
-                    UPDATE processing.source_files
-                    SET doc_type = 'UNKNOWN', status_id = %s, reject_reason = 'Missing file on disk during triage'
+                cur.execute(
+                    """
+                    UPDATE file_storage.source_files
+                    SET doc_type = 'UNKNOWN',
+                        status_id = %s,
+                        reject_reason = 'Missing file on disk during triage'
                     WHERE id = %s
-                """, (status_deleted_id, file_uuid))
+                    """,
+                    (status_deleted_id, file_uuid),
+                )
             conn.commit()
             continue
 
         logging.info(f"[Classifier] Классификация файла: {file_name} ({uid_str})")
         try:
-            response = secure_api_call(
-                client=client,
-                prompt_text=prompt_text,
-                conn=conn,
-                source_uuid=uid_str,
-                model_name=TRIAGE_MODEL,
-                target_name="doc_triage",
-                file_path=file_path
-            )
+            if ledger_conn is not None:
+                response = _call_api_via_ledger(ledger_conn, client, prompt_text, uid_str, file_path)
+            else:
+                with get_ledger_conn() as managed_ledger_conn:
+                    response = _call_api_via_ledger(managed_ledger_conn, client, prompt_text, uid_str, file_path)
 
             if not response:
                 raise RuntimeError("Пустой ответ от secure_api_call")
@@ -100,11 +120,14 @@ def run_ai_triage(conn, client) -> int:
                 target_status_id = status_classified_id
 
             with conn.cursor() as cur:
-                cur.execute("""
-                    UPDATE processing.source_files
+                cur.execute(
+                    """
+                    UPDATE file_storage.source_files
                     SET doc_type = %s, doc_title = %s, status_id = %s
                     WHERE id = %s
-                """, (doc_type, doc_title, target_status_id, file_uuid))
+                    """,
+                    (doc_type, doc_title, target_status_id, file_uuid),
+                )
 
             conn.commit()
             classified_count += 1
@@ -114,11 +137,14 @@ def run_ai_triage(conn, client) -> int:
             conn.rollback()
             logging.error(f"[Classifier] Сбой на файле {uid_str}: {e}. Переводим в API_ERROR.")
             with conn.cursor() as cur:
-                cur.execute("""
-                    UPDATE processing.source_files
+                cur.execute(
+                    """
+                    UPDATE file_storage.source_files
                     SET status_id = %s, reject_reason = %s
                     WHERE id = %s
-                """, (status_error_id, f"Triage error: {str(e)[:200]}", file_uuid))
+                    """,
+                    (status_error_id, f"Triage error: {str(e)[:200]}", file_uuid),
+                )
             conn.commit()
 
     return classified_count
