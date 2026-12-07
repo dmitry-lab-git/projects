@@ -18,7 +18,7 @@ VAULT_PROFILE = "cto"
 def run_chat(
     client=None,
     conn=None,
-    model_name: str = "gemini-3.1-flash-lite",
+    model_name: str = "gemini-3.5-flash-lite",
     target_name: str = "technical",
     vault_profile: str = VAULT_PROFILE,
 ) -> None:

@@ -1,77 +1,55 @@
-#api_utils.py
 import logging
 import random
 import time
+from datetime import date, datetime, timezone
+from decimal import Decimal
 from zoneinfo import ZoneInfo
-from datetime import datetime, timezone
-from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn
+
 from rich.console import Console
-from rich.table import Table
 from rich.panel import Panel
+from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
+from rich.table import Table
 
-# Сторонние библиотеки
-from google.api_core import exceptions as google_exceptions
-
-# Конфигурация проекта (Уже было верно)
-from api_manager.config import ALLOWED_MODELS, MODEL_LIMITS, DEFAULT_MAX_RETRIES
 from api_manager import config
-
-# ИСПРАВЛЕНО: Абсолютные импорты от корня папки aive
-from api_manager.exceptions import (
-    SecureAPIError, 
-    QuotaExhaustedError, 
-    ContentPolicyViolationError, 
-    ExceptionHandler
-)
-
 from api_manager.db_utils.db_utils import (
-    log_request_start, 
-    log_request_finish, 
-    log_request_retry, 
-    get_current_metrics,
     check_system_overload,
-    is_model_blocked
+    db_execute,
+    get_current_metrics,
+    is_model_blocked,
+    log_request_finish,
+    log_request_retry,
 )
+from api_manager.exceptions import (
+    ContentPolicyViolationError,
+    ExceptionHandler,
+    QuotaExhaustedError,
+    SecureAPIError,
+)
+
 
 def display_report(report):
     console = Console()
-    
     table = Table(show_header=True, header_style="bold magenta")
     table.add_column("Параметр", style="dim")
     table.add_column("Статус / Значение")
-    
+
     for key, value in report.items():
-        # Красивое форматирование ключа
-        display_key = key.replace('_', ' ').capitalize()
-        # Добавляем цвет в зависимости от статуса
+        display_key = key.replace("_", " ").capitalize()
         display_val = f"[green]{value}[/green]" if "PASSED" in str(value) else f"[red]{value}[/red]"
         table.add_row(display_key, display_val)
-        
+
     console.print(Panel(table, title="[bold blue]Отчет валидации системы[/bold blue]", expand=False))
 
+
 def get_google_quota_reset_timestamp():
-    """
-    Автоматически рассчитывает начало текущих суток по времени Калифорнии (PT)
-    и возвращает метку времени в UTC для базы данных.
-    Учитывает переходы на зимнее/летнее время сам.
-    """
-    # 1. Текущее время в Калифорнии (PT)
     tz_california = ZoneInfo("America/Los_Angeles")
     now_california = datetime.now(tz_california)
-    
-    # 2. Сбрасываем время на полночь (00:00:00) по калифорнийскому времени
     midnight_california = now_california.replace(hour=0, minute=0, second=0, microsecond=0)
-    
-    # 3. Переводим эту полночь в UTC
     midnight_utc = midnight_california.astimezone(timezone.utc)
-    
-    # Возвращаем строку в формате для Postgres (например: '2026-07-01 07:00:00+00')
-    return midnight_utc.strftime('%Y-%m-%d %H:%M:%S%z')
+    return midnight_utc.strftime("%Y-%m-%d %H:%M:%S%z")
 
-# --- UI и Таймеры ---
+
 def countdown_timer(seconds):
-    """Аккуратный визуальный таймер для ожидания."""
-    # Преобразуем float в int, так как range принимает целые числа
     int_seconds = max(1, int(seconds))
     with Progress(
         SpinnerColumn(),
@@ -85,226 +63,208 @@ def countdown_timer(seconds):
             progress.update(task, advance=1)
 
 
-def model_rotation(conn, client, current_model, prompt_text, report):
-    """Выполняет поиск альтернативы и повторную валидацию."""
-    recommended_delay = report.get('dynamic_delay', 0)
-    
-    if recommended_delay <= 0:
-        return current_model, None # Нет задержки — ротация не нужна
+def _get_candidate_models(target_name="technical", preferred_model=None, exclude_models=None):
+    """Формирует упорядоченный список моделей под конкретный target_name."""
+    exclude = set(exclude_models or [])
+    profile_list = config.TARGET_PROFILES.get(target_name) or config.ALLOWED_MODELS
 
-    logging.info(f"[{current_model}] Перегрузка, ищем альтернативу...")
-    alt_model = check_actual_model(conn, exclude_model=current_model)
-    
-    if alt_model != current_model:
-        logging.info(f"-> Найдена альтернатива: {alt_model}")
-        _, input_tokens, metrics, new_report, reset_time = validate_system_state(
-            conn, client, alt_model, prompt_text
+    ordered = []
+    if preferred_model and preferred_model in config.ALLOWED_MODELS and preferred_model not in exclude:
+        ordered.append(preferred_model)
+
+    for m in profile_list:
+        if m in config.ALLOWED_MODELS and m not in ordered and m not in exclude:
+            ordered.append(m)
+
+    for m in config.ALLOWED_MODELS:
+        if m not in ordered and m not in exclude:
+            ordered.append(m)
+
+    return ordered
+
+
+def check_actual_model(conn, exclude_models=None, input_tokens=0, target_name="technical", preferred_model=None):
+    """
+    Выбирает лучшую доступную модель с учётом:
+    - профиля задачи (target_name),
+    - блокировок Circuit Breaker,
+    - размера входного промпта (max_tpm, чтобы не отдавать тяжёлые PDF в Gemma 15K TPM),
+    - дневного расхода RPD и минутного RPM.
+    """
+    if check_system_overload(conn):
+        logging.warning("Система перегружена (шторм запросов). Ожидание 30 сек.")
+        countdown_timer(30)
+        if check_system_overload(conn):
+            raise RuntimeError("Критическая перегрузка БД: Шторм запросов продолжается")
+
+    while True:
+        reset_timestamp = get_google_quota_reset_timestamp()
+        candidates = _get_candidate_models(
+            target_name=target_name,
+            preferred_model=preferred_model,
+            exclude_models=exclude_models,
         )
-        return alt_model, input_tokens
-    
-    # Если альтернатив нет — возвращаем текущую и принудительный delay
-    logging.warning(f"Альтернатив нет. Задержка {recommended_delay} сек.")
-    if recommended_delay > 3:
-        countdown_timer(recommended_delay)
-    else:
-        time.sleep(recommended_delay)
-    
-    return current_model, None
 
-def execute_with_retry(client, model_name, prompt_text, conn, request_id):
+        for model in candidates:
+            limits = config.MODEL_LIMITS.get(model, {})
+            max_tpm = limits.get("max_tpm", 0)
+            max_rpd = limits.get("max_rpd", 0)
+            max_rpm = limits.get("max_rpm", 0)
+
+            # 1. Отсекаем модели, в которые промпт физически не влезает по TPM (например, Gemma 15K)
+            if input_tokens > 0 and max_tpm > 0 and input_tokens >= max_tpm:
+                continue
+
+            # 2. Пропускаем модели в Circuit Breaker
+            if is_model_blocked(conn, model):
+                continue
+
+            try:
+                metrics = get_current_metrics(conn, model, reset_timestamp)
+            except RuntimeError as e:
+                logging.critical(f"Сбой БД при выборе модели: {e}. Пауза 30 сек.")
+                countdown_timer(30)
+                break
+
+            used_rpd = metrics.get("local_rpd", 0)
+            used_rpm = metrics.get("local_rpm", 0)
+            used_tpm = metrics.get("local_tpm", 0)
+
+            if used_rpd < max_rpd and used_rpm < max_rpm and (used_tpm + input_tokens) < max_tpm:
+                return model
+
+        logging.critical("[СТОП-КРАН] Нет доступных моделей (лимиты исчерпаны или в бане). Пауза 60 сек.")
+        countdown_timer(60)
+
+
+def model_rotation(conn, current_model, input_tokens=0, target_name="technical", report=None):
+    """Проверяет необходимость ротации при высокой нагрузке RPM или переходе на альтернативу."""
+    dynamic_delay = float((report or {}).get("dynamic_delay_sec", 0))
+    if dynamic_delay <= 0:
+        return current_model
+
+    logging.info(f"[{current_model}] Высокая загрузка RPM ({dynamic_delay}с), ищем альтернативу...")
+    alt_model = check_actual_model(
+        conn,
+        exclude_models={current_model},
+        input_tokens=input_tokens,
+        target_name=target_name,
+    )
+    if alt_model and alt_model != current_model:
+        logging.info(f"-> Ротация: {current_model} => {alt_model}")
+        return alt_model
+
+    return current_model
+
+
+def _is_model_overloaded_or_exhausted(err: Exception) -> tuple[bool, int]:
     """
-    Выполняет запрос к Gemini API с автоматическим повтором при ошибках,
-    а также гарантирует запись результатов в БД.
+    Определяет, нужно ли переключить модель и на сколько секунд поставить её в Circuit Breaker.
+    Возвращает (should_rotate, ban_seconds).
     """
-    if hasattr(config, "PACING_DELAY") and config.PACING_DELAY > 0:
+    msg = str(err).upper()
+    if "503" in msg or "UNAVAILABLE" in msg or "HIGH DEMAND" in msg:
+        return True, 300
+    if "429" in msg or "RESOURCE_EXHAUSTED" in msg or "QUOTA" in msg:
+        return True, 900
+    if "404" in msg or "NOT_FOUND" in msg:
+        return True, 86400
+    return False, 0
+
+
+def execute_with_retry(
+    client,
+    model_name,
+    contents,
+    conn,
+    request_id,
+    input_tokens=0,
+    target_name="technical",
+):
+    """
+    Выполняет запрос к Gemini API с автоматическим переключением модели (fallback)
+    при ошибках 503 UNAVAILABLE / 429 RESOURCE_EXHAUSTED и повтором при сетевых сбоях.
+    """
+    if hasattr(config, "PACING_DELAY") and config.PACING_DELAY and config.PACING_DELAY > 0:
         countdown_timer(config.PACING_DELAY)
-    for attempt in range(1, config.DEFAULT_MAX_RETRIES + 1):
+
+    active_model = model_name
+    tried_models = set()
+    max_attempts = max(3, config.DEFAULT_MAX_RETRIES or 3)
+
+    for attempt in range(1, max_attempts + 1):
         try:
-            # 1. Сетевой запрос к API
-            response = client.models.generate_content(model=model_name, contents=prompt_text)
-            logging.info(f"Получен ответ от модели (Попытка {attempt})")
-            
-            # 2. Безопасное извлечение данных из ответа
-            current_res_text = response.text if hasattr(response, 'text') and response.text else "[]"
-            out_t = response.usage_metadata.candidates_token_count if hasattr(response, 'usage_metadata') else 0
-            
-            # Валидация контента
+            response = client.models.generate_content(model=active_model, contents=contents)
+            logging.info(f"Получен ответ от {active_model} (Попытка {attempt})")
+
+            current_res_text = response.text if hasattr(response, "text") and response.text else "[]"
+            out_t = response.usage_metadata.candidates_token_count if hasattr(response, "usage_metadata") else 0
+
             if not current_res_text or current_res_text == "[]":
                 raise ValueError("Критическая ошибка: Модель вернула пустой ответ.")
 
-            # 3. Защищенная запись успешного исхода в БД
             try:
                 log_request_finish(conn, request_id, current_res_text, "FINISHED", out_t)
-                logging.info(f"✅ [БД] Ответ успешно сохранен для ID: {request_id}")
+                logging.info(f"✅ [БД] Ответ успешно сохранен для ID: {request_id} (модель: {active_model})")
             except Exception as db_err:
-                # Полный останов системы при потере данных в БД
                 logging.critical(
                     f"❌ [КРИТИЧЕСКАЯ ОШИБКА] Ответ получен, но запись в БД не удалась! "
                     f"ID: {request_id}. Ошибка: {db_err}"
                 )
                 raise SystemExit("Остановка системы из-за сбоя записи финального статуса в БД.") from db_err
-                
-            # Возвращаем результат, выходя из функции и цикла
+
             return current_res_text
 
         except Exception as e:
-            # Защита: пропускаем системные выходы, чтобы они не попали в логику обработки ошибок API
             if isinstance(e, SystemExit):
                 raise e
-            
-            logging.error(f"Ошибка на попытке {attempt}: {e}")
-            
-            # Единая точка интеграции: метод handle сам вернет нужный словарь
-            decision = ExceptionHandler.handle(e, attempt, model_name=model_name)
-            
-            if decision["action"] == "RETRY":
+
+            logging.error(f"Ошибка на попытке {attempt} ({active_model}): {e}")
+            should_rotate, ban_sec = _is_model_overloaded_or_exhausted(e)
+
+            if should_rotate and attempt < max_attempts:
+                tried_models.add(active_model)
+                try:
+                    db_execute(conn, "BLOCK_MODEL_QUERY", (active_model, ban_sec))
+                    logging.warning(f"Модель {active_model} отправлена в Circuit Breaker на {ban_sec} сек.")
+                except Exception as block_err:
+                    logging.warning(f"Не удалось записать блокировку модели {active_model}: {block_err}")
+
+                log_request_retry(conn, request_id, "ERROR_RETRY")
+                next_model = check_actual_model(
+                    conn,
+                    exclude_models=tried_models,
+                    input_tokens=input_tokens,
+                    target_name=target_name,
+                )
+                logging.info(f"🔄 Переключение модели при сбое: {active_model} -> {next_model}")
+                active_model = next_model
+                time.sleep(1)
+                continue
+
+            decision = ExceptionHandler.handle(e, attempt, model_name=active_model)
+
+            if decision["action"] == "RETRY" and attempt < max_attempts:
                 log_request_retry(conn, request_id, decision["status_key"])
-                
-                # Расчет времени ожидания с учетом данных из API или стандартного backoff
                 wait_time = decision["delay"] or ((2 ** attempt) + random.uniform(1, 3))
-                
                 logging.info(f"Ожидание {wait_time:.2f} сек перед следующей попыткой...")
-                countdown_timer(wait_time) 
-                continue 
-            
-            # Если действие НЕ "RETRY", логируем финальный отказ и поднимаем исключение дальше
+                countdown_timer(wait_time)
+                continue
+
             log_request_finish(
-                conn, 
-                request_id, 
-                None, 
-                decision["status_key"], 
-                0, 
-                error_msg=decision["error_msg"]
+                conn,
+                request_id,
+                None,
+                decision["status_key"],
+                0,
+                error_msg=decision["error_msg"],
             )
             raise e
 
-    # 4. Если цикл завершился, а лимит попыток исчерпан
     log_request_finish(conn, request_id, None, "ERROR_RETRY", 0, error_msg="MAX_RETRIES_EXCEEDED")
-    raise RuntimeError(f"Исчерпаны все {config.DEFAULT_MAX_RETRIES} попытки для модели {model_name}")
+    raise RuntimeError(f"Исчерпаны все {max_attempts} попытки для запроса {request_id}")
 
-def handle_api_exception(raw_error, conn, request_id, attempt, model_name):
-    """
-    Централизованный диспетчер исключений.
-    
-    1. Автоматически переводит сырую ошибку Google SDK в наш доменный класс.
-    2. Анализирует критичность ошибки и лимит оставшихся попыток (retry).
-    3. Извлекает правильный UUID статуса из реестра и обновляет запись в БД.
-    4. Рассчитывает точное время паузы для следующей попытки.
-    
-    Args:
-        raw_error (Exception): Любое сырое исключение, пойманное в основном цикле.
-        conn: Объект активного подключения к базе данных для логгера.
-        request_id: Уникальный идентификатор текущего запроса в БД.
-        attempt (int): Порядковый номер текущей попытки (начиная с 1).
-        model_name (str): Имя используемой ИИ-модели.
-        
-    Returns:
-        float: Время в секундах, которое нужно подождать перед следующим ретраем.
-               Возвращает 0, если произошла критическая ошибка или попытки исчерпаны.
-    """
-    # ШАГ 1: Нормализуем ошибку через переводчик.
-    # Теперь переменная 'e' — это гарантированно наш объект класса SecureAPIError
-    e = ExceptionHandler.map_google_exception(raw_error, model_name)
-    
-    is_last_attempt = attempt >= config.DEFAULT_MAX_RETRIES
-    error_msg = str(e)[:150]  # Безопасно ограничиваем длину сообщения для БД
-    
-    # Читаем стандартизированные свойства, которые зашил в ошибку переводчик
-    is_retryable = getattr(e, 'is_retryable', False)
-    status_key = getattr(e, 'status_key', 'ERROR_GENERIC')
 
-    # =====================================================================
-    # СЦЕНАРИЙ 1: НЕУСТРАНИМЫЕ ОШИБКИ ИЛИ КОНЕЦ РАЗРЕШЕННЫХ ПОПЫТОК
-    # =====================================================================
-    if not is_retryable or is_last_attempt:
-        # Корректировка: если ошибка была повторяемой (например, таймаут), 
-        # но попытки исчерпаны — фиксируем в БД финальный статус общей ошибки.
-        if status_key == "ERROR_RETRY" and is_last_attempt:
-            status_key = "ERROR_GENERIC"
-            
-        # Конвертируем строковый ключ (например, "ERROR_QUOTA") в реальный UUID из вашей таблицы
-        final_status_uuid = get_status_id(conn, 'api_requests', status_key)
-        
-        logging.error(
-            f"Финальный отказ запроса {request_id} на модели {model_name}. "
-            f"Статус в БД: {status_key}. Причина: {error_msg}"
-        )
-        
-        # Финализируем запись в базе данных строго один раз (без ложных промежуточных статусов)
-        log_request_finish(
-            conn, 
-            request_id, 
-            response_text=None, 
-            status_key=status_key,  # <-- Передаем строковый маркер (например, 'ERROR_SAFETY' или 'TIMEOUT')
-            out_tokens=0, 
-            error_msg=f"FINAL_LOCKED_{status_key}: {error_msg}"
-        )
-        
-        # Если это жесткое исчерпание суточных квот (ResourceExhausted с маркером daily) — 
-        # пробрасываем ошибку выше. Главный оркестратор поймает её и переключит модель.
-        if isinstance(e, QuotaExhaustedError):
-            raise e 
-            
-        return 0  # Для остальных критических ошибок (например, цензуры 400) возвращаем 0
-
-    # =====================================================================
-    # СЦЕНАРИЙ 2: МЯГКИЕ ПОВТОРЯЕМЫЕ ОШИБКИ (RETRYABLE)
-    # =====================================================================
-    retry_status_uuid = get_status_id(conn, 'api_requests',"ERROR_RETRY")
-    
-    # Извлекаем индивидуальную паузу (если её настроил адаптер, например 5.0 сек для 429),
-    # либо рассчитываем стандартный экспоненциальный бэккофф с добавлением случайного джиттера.
-    wait_time = getattr(e, 'suggested_delay', (2 ** attempt) + random.uniform(2, 5))
-    
-    # Фиксируем в БД промежуточный статус, что запрос ушел на повторное ожидание
-    log_request_retry(conn, request_id, retry_status_uuid)
-    
-    logging.warning(
-        f"Временный сбой ({type(e).__name__}) на модели {model_name}. "
-        f"Попытка {attempt}/{config.DEFAULT_MAX_RETRIES}. Ждем {wait_time:.2f} сек. до повтора."
-    )
-    
-    return wait_time
-
-def check_actual_model(conn):
-    """
-    Опрашивает БД и состояния блокировок.
-    Возвращает строку с именем первой доступной модели.
-    Блокирует выполнение (time.sleep), если доступных моделей нет.
-    """
-    # 1. Проверка шторма базы данных
-    if check_system_overload(conn):
-        logging.warning("Система перегружена (шторм запросов). Ожидание 60 сек.")
-        countdown_timer(60)
-        if check_system_overload(conn):
-            raise RuntimeError("Критическая перегрузка БД: Шторм запросов продолжается")
-
-    # 2. Бесконечный цикл поиска свободной модели
-    while True:
-        reset_timestamp = get_google_quota_reset_timestamp()
-        
-        for model in ALLOWED_MODELS:
-            # Амнистия или пропуск заблокированной модели
-            if is_model_blocked(conn, model):
-                continue
-            
-            # Чтение метрик
-            try:
-                metrics = get_current_metrics(conn, model, reset_timestamp)
-            except RuntimeError as e:
-                logging.critical(f"Сбой БД при выборе модели: {e}. Пауза 60 сек.")
-                countdown_timer(60)
-                break # Сброс цикла for, начинаем while заново
-            
-            # Если лимит позволяет — возвращаем модель
-            if metrics.get("total_quota_usage", 0) < MODEL_LIMITS[model]["max_rpd"]:
-                return model
-        
-        # 3. Если цикл for завершился и ничего не вернул
-        logging.critical("[СТОП-КРАН] Все модели исчерпали лимиты (или в бане). Пауза 5 минут.")
-        countdown_timer(300)
-
-# --- Утилиты сериализации ---
 def json_serial(obj):
     if isinstance(obj, Decimal):
         return float(obj)

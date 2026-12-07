@@ -10,6 +10,10 @@ DEFAULT_MAX_PROMPT_WEIGHT = None
 DEFAULT_MAX_RETRIES = None
 PACING_DELAY = None
 
+ALLOWED_MODELS = []
+MODEL_LIMITS = {}
+TARGET_PROFILES = {}
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -69,25 +73,28 @@ setup_error_handling()
 
 
 def load_models_config():
-    """Загрузка конфигурации моделей из models_config.json."""
+    """Загрузка конфигурации моделей и профилей задач из models_config.json."""
     config_path = BASE_DIR / "api_manager" / "models_config.json"
     try:
         if config_path.exists():
             with open(config_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                return data.get("ALLOWED_MODELS", []), data.get("MODEL_LIMITS", {})
+                return (
+                    data.get("ALLOWED_MODELS", []),
+                    data.get("MODEL_LIMITS", {}),
+                    data.get("TARGET_PROFILES", {}),
+                )
     except Exception as e:
         logging.error(f"Ошибка загрузки моделей: {e}")
-    return [], {}
+    return [], {}, {}
 
 
-ALLOWED_MODELS, MODEL_LIMITS = load_models_config()
+ALLOWED_MODELS, MODEL_LIMITS, TARGET_PROFILES = load_models_config()
 
 
 def reload_models_config():
-    global ALLOWED_MODELS, MODEL_LIMITS
-    ALLOWED_MODELS, MODEL_LIMITS = load_models_config()
+    global ALLOWED_MODELS, MODEL_LIMITS, TARGET_PROFILES
+    ALLOWED_MODELS, MODEL_LIMITS, TARGET_PROFILES = load_models_config()
 
 
-# Инициализируем лимиты и модели при импорте (без обращения к .env или БД)
 reload_config()
