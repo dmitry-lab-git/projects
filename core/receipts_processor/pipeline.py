@@ -1,14 +1,11 @@
-import core
-print("Пакет core импортируется из:", core.__file__)
-
 import json
 import logging
 import os
 import shutil
 
 from api_manager.service import secure_api_call
-from core.db_utils.db_access import db_execute, db_fetch_row, db_fetch_val, get_status_id
-from db_connection import get_conn
+from core.db_utils.db_access import db_execute, db_fetch_row
+from db_connection import close_all_pools, get_conn
 from db_connection.vault_loader import get_secrets_for_project
 from receipts_processor.config import (
     DEFAULT_INPUT_DIR,
@@ -34,9 +31,9 @@ def safe_parse_json(result):
     try:
         clean_result = result.strip()
         if clean_result.startswith('```'):
-            clean_result = clean_result.split('```')
-            clean_result = clean_result[1] if len(clean_result) > 1 else clean_result[0]
-            if clean_result.startswith('json'):
+            parts = clean_result.split('```')
+            clean_result = parts[1] if len(parts) > 1 else parts[0]
+            if clean_result.lower().startswith('json'):
                 clean_result = clean_result[4:]
             clean_result = clean_result.strip()
         return json.loads(clean_result)
@@ -61,7 +58,6 @@ def run_receipts_pipeline(
     return _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn)
 
 
-
 def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn):
     input_dir = os.path.abspath(input_dir)
     temp_dir = os.path.abspath(temp_dir)
@@ -70,20 +66,21 @@ def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn
     os.makedirs(temp_dir, exist_ok=True)
     os.makedirs(output_dir, exist_ok=True)
 
-    # Шаг 1: Индексация новых файлов из input_dir и перенос во временную папку temp_dir под именем UUID
+    # Шаг 1: Индексация новых файлов из input_dir (включая Important) и перенос рабочих копий в temp_dir
     index_files(conn, input_dir, temp_dir)
 
+    # Предзагружаем все статусы за один проход
     registry = StatusRegistry(conn)
+    status_legal = registry.get('legal_entities', 'UNVERIFIED')
+    status_receipt = registry.get('receipts', 'NEW')
+    status_deleted = registry.get('source_files', 'DELETED')
+    status_processing = registry.get('source_files', 'PROCESSING')
+    status_api_error = registry.get('source_files', 'API_ERROR')
+    status_needs_review = registry.get('source_files', 'NEEDS_REVIEW')
+    status_finished = registry.get('source_files', 'FINISHED')
+
     seen_ids = set()
     iterations = 0
-
-    status_legal = db_fetch_val(conn, "GET_STATUS_ID", ('UNVERIFIED', 'legal_entities'))
-    status_receipt = db_fetch_val(conn, "GET_STATUS_ID", ('NEW', 'receipts'))
-    status_deleted = get_status_id(conn, 'source_files', 'DELETED')
-    status_processing = get_status_id(conn, 'source_files', 'PROCESSING')
-    status_api_error = get_status_id(conn, 'source_files', 'API_ERROR')
-    status_needs_review = get_status_id(conn, 'source_files', 'NEEDS_REVIEW')
-    status_finished = get_status_id(conn, 'source_files', 'FINISHED')
 
     while iterations < MAX_ITERATIONS:
         iterations += 1
@@ -111,7 +108,7 @@ def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn
         logging.info(f"Взят в работу файл [{iterations}/{MAX_ITERATIONS}]: {file_uuid}")
 
         try:
-            # Статус PROCESSING
+            # Переводим в статус PROCESSING
             with conn.transaction():
                 db_execute(conn, "UPDATE_FILE_STATUS", (status_processing, file_uuid))
 
@@ -144,30 +141,42 @@ def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn
                 continue
 
             final_path = os.path.abspath(os.path.join(output_dir, os.path.basename(file_path)))
+            all_docs_saved = True
+            save_errors = []
 
+            # Сохраняем все распознанные чеки в одной транзакции
             with conn.transaction():
-                for doc in documents:
+                for idx, doc in enumerate(documents, start=1):
                     success, error = DocumentProcessor.process_and_save(
                         conn, doc, file_uuid, status_receipt, status_legal
                     )
                     if not success:
-                        logging.error(f"Файл {file_uuid}: {error}")
-                        continue
+                        all_docs_saved = False
+                        save_errors.append(f"doc#{idx}: {error}")
 
-                # Перемещаем файл в output_dir и фиксируем статус FINISHED + новый путь в БД
-                shutil.move(file_path, final_path)
+                if not all_docs_saved:
+                    # Откатываем частичную запись чеков, чтобы не дублировать их при повторной проверке
+                    raise ValueError(f"Ошибка сохранения чеков в мульти-документе: {'; '.join(save_errors)}")
+
                 db_execute(conn, "UPDATE_FILE_STATUS_AND_PATH", (status_finished, final_path, file_uuid))
-                logging.info(f"Файл {file_uuid} успешно завершен и перемещен в {final_path}.")
 
-        except json.JSONDecodeError as jde:
-            conn.rollback()
-            logging.error(f"Ошибка парсинга JSON для файла {file_uuid}: {jde}")
+            # Перемещаем файл на диске ПОСЛЕ успешного коммита транзакции в БД
+            try:
+                shutil.move(file_path, final_path)
+                logging.info(f"Файл {file_uuid} успешно завершен и перемещен в {final_path}.")
+            except Exception as move_err:
+                logging.error(f"Файл {file_uuid}: данные сохранены, но сбой перемещения в {final_path}: {move_err}")
+                with conn.transaction():
+                    db_execute(conn, "UPDATE_FILE_STATUS_AND_PATH", (status_needs_review, file_path, file_uuid))
+
+        except ValueError as ve:
+            logging.error(f"Файл {file_uuid} отправлен на ручную проверку (NEEDS_REVIEW): {ve}")
             with conn.transaction():
                 db_execute(conn, "UPDATE_FILE_STATUS", (status_needs_review, file_uuid))
         except Exception as e:
+            logging.error(f"Файл {file_uuid} завершился с ошибкой: {e}")
             with conn.transaction():
                 db_execute(conn, "UPDATE_FILE_STATUS", (status_api_error, file_uuid))
-            logging.error(f"Файл {file_uuid} завершился с ошибкой: {e}")
 
     if iterations >= MAX_ITERATIONS:
         logging.warning(f"Достигнут лимит итераций ({MAX_ITERATIONS}) за один запуск. Остаток очереди будет обработан при следующем запуске.")

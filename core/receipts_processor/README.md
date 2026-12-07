@@ -1,6 +1,6 @@
 # Receipts Processor (`receipts_processor`)
 
-A modular document ingestion and extraction pipeline for processing receipt images and PDFs. It validates incoming files, indexes metadata into PostgreSQL, extracts structured transaction and legal entity data via `api_manager` (Gemini API), and manages file lifecycle transitions across staging and archive directories.
+A modular document ingestion and extraction pipeline for processing receipt images and PDFs. It validates incoming files, indexes metadata and compressed binary blobs into PostgreSQL, extracts structured transaction and legal entity data via `api_manager` (Gemini API), and manages atomic file lifecycle transitions across staging and archive directories.
 
 ---
 
@@ -8,19 +8,19 @@ A modular document ingestion and extraction pipeline for processing receipt imag
 
 The pipeline operates as a stateful, loop-protected queue processor backed by `db_connection` (`psycopg` v3 connection pools) and `platform_meta.vault`:
 
-1. **Ingestion & Validation (`input_dir` -> `temp_dir`)**
-   * Scans `input_dir` for supported formats (`.jpg`, `.jpeg`, `.png`, `.pdf`, `.webp`).
-   * Computes SHA-256 hashes to prevent duplicates (`CHECK_FINISHED_BY_HASH`).
+1. **Ingestion, Deduplication & Validation (`input_dir` -> `temp_dir`)**
+   * Scans `input_dir` and its `Important/` subdirectory for supported formats (`.jpg`, `.jpeg`, `.png`, `.pdf`, `.webp`).
+   * Computes SHA-256 hashes (`GET_FILE_AND_BLOB_STATUS_BY_HASH`) to skip full duplicates or backfill missing binary blobs into `processing.source_file_blobs`.
    * Validates MIME signatures (`python-magic`), minimum image dimensions (`>= 400x400`), and PDF encryption status (`pypdf`).
-   * Registers the record in `processing.source_files` (`ON CONFLICT (file_hash) DO NOTHING`), renames the file to `<UUID><ext>`, and moves it into `temp_dir` only after a successful database commit.
+   * Registers metadata in `processing.source_files` and compressed payload in `processing.source_file_blobs` within a single transaction, renames the working copy to `<UUID><ext>`, and transfers it to `temp_dir` (moving regular files, copying `Important/` files to preserve originals).
 
 2. **AI Extraction & Persistence (`temp_dir`)**
-   * Pulls `READY_TO_SEND` records from `processing.source_files` (up to `MAX_ITERATIONS = 200` per run).
+   * Preloads workflow statuses via `StatusRegistry` and pulls `READY_TO_SEND` records from `processing.source_files` (up to `MAX_ITERATIONS = 200` per run).
    * Calls `api_manager.service.secure_api_call` using an externally managed `genai.Client` and pooled database connection.
-   * Parses the JSON payload, resolves or creates legal entities in `dicts.legal_entities`, maps currency codes, and inserts extracted receipts into `processing.receipts`.
+   * Parses the JSON payload, resolves or creates legal entities in `dicts.legal_entities`, maps currency codes, and inserts all extracted receipts from the image/PDF into `processing.receipts` within a single atomic transaction (rolling back to `NEEDS_REVIEW` if any receipt in a multi-receipt file fails).
 
 3. **Archival (`temp_dir` -> `output_dir`)**
-   * Once all receipts from a file are committed to the database, moves `<UUID><ext>` from `temp_dir` to `output_dir` and updates both `status_id` (`FINISHED`) and `file_path` in `processing.source_files`.
+   * After database commit succeeds, moves `<UUID><ext>` from `temp_dir` to `output_dir` and records the final `file_path` with status `FINISHED`.
 
 ---
 
@@ -34,7 +34,7 @@ All database credentials and API keys are resolved via **`db_connection`** and *
 | :--- | :--- | :--- |
 | `RECEIPTS_DB_PROFILE` | `receipts_processor` | Vault project profile for PostgreSQL connection pool (e.g., `doc_ingress_hub_ledger`) |
 | `GEMINI_SECRET_PROFILE` | `RECEIPTS_DB_PROFILE` | Vault project profile containing `GEMINI_API_KEY` (e.g., `doc_ingress_hub`) |
-| `RECEIPTS_INPUT_DIR` | `./data/input` | Default directory for incoming raw files |
+| `RECEIPTS_INPUT_DIR` | `./data/input` | Default directory for incoming raw files (supports `Important/` subfolder) |
 | `RECEIPTS_TEMP_DIR` | `./data/temp` | Default staging directory during API processing |
 | `RECEIPTS_OUTPUT_DIR` | `./data/output` | Default archive directory for completed files |
 
@@ -52,6 +52,7 @@ Import `run_receipts_pipeline` and pass an initialized `genai.Client`, directory
 
 ```python
 import os
+from datetime import datetime
 from google import genai
 from db_connection.vault_loader import get_secrets_for_project
 from receipts_processor.pipeline import run_receipts_pipeline
@@ -67,12 +68,14 @@ api_key = (
 )
 client = genai.Client(api_key=api_key)
 
+today_str = datetime.now().strftime("%Y-%m-%d")
+
 # Option A: Let run_receipts_pipeline manage the pooled connection via db_profile
 run_receipts_pipeline(
     client=client,
     prompt_text=PROMPT_CONTENT,
     input_dir="/mnt/c/Personal/Projects/Ingress/receipts_income",
-    temp_dir="/mnt/c/Personal/Projects/Archive_Buffer/2026-12-06",
+    temp_dir=f"/mnt/c/Personal/Projects/Archive_Buffer/{today_str}",
     output_dir="/mnt/c/Personal/Projects/ingress_storage/finance",
     db_profile=DB_PROFILE,
 )
@@ -110,11 +113,11 @@ RECEIPTS_DB_PROFILE=doc_ingress_hub_ledger GEMINI_SECRET_PROFILE=doc_ingress_hub
 receipts_processor/
 ├── __init__.py              # Registers SQL queries into QueryRegistry
 ├── config.py                # Vault profile names, default paths, and status constants
-├── indexer.py               # File validation, SHA-256 deduplication, UUID renaming, and input -> temp move
-├── pipeline.py              # Main queue loop, API orchestration, and temp -> output move
+├── indexer.py               # File validation, SHA-256 deduplication, BLOB compression, and input -> temp transfer
+├── pipeline.py              # Main queue loop, API orchestration, and atomic temp -> output move
 ├── document_processor.py    # JSON validation, legal entity lookup/creation, and receipt inserts
-├── prompt_manager.py        # System prompt definitions for receipt extraction
-├── status_manager.py        # Status registry helpers
+├── prompt_manager.py        # System prompt definitions and JSON schema contract for receipt extraction
+├── status_manager.py        # Preloaded StatusRegistry cache for database status IDs
 └── db_utils/
     └── db_queries.py        # Parameterized SQL queries for processing and dicts schemas
 ```
@@ -124,6 +127,7 @@ receipts_processor/
 ## Database Tables
 
 * **`processing.source_files`** — Tracks file metadata, hashes, current physical `file_path`, and lifecycle statuses (`READY_TO_SEND`, `PROCESSING`, `FINISHED`, `API_ERROR`, `NEEDS_REVIEW`, `REJECTED`, `UNREADABLE`, `DELETED`).
+* **`processing.source_file_blobs`** — Stores compressed image/PDF payloads, MIME types, and compression ratios linked to `source_files`.
 * **`processing.receipts`** — Stores parsed receipt line items, amounts, timestamps, and raw JSON payloads linked to `source_files`.
 * **`dicts.legal_entities`** — Reference table for merchants/issuers deduplicated by tax ID (`tax_number`).
 * **`dicts.dict_statuses` & `dicts.dicts_currencies`** — Lookup dictionaries for workflow statuses and currency UUIDs.
