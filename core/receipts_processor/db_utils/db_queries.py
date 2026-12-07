@@ -97,5 +97,102 @@ QUERIES = {
     """,
     "GET_LEGAL_ENTITY_BY_TAX": """
         SELECT id FROM dicts.legal_entities WHERE tax_number = %s
+    """,
+        # Работа с pre_staging_transactions и справочниками для LLM-обогащения
+    "GET_NEXT_IMPORTED_PRE_STAGING": """
+        SELECT 
+            pst.id,
+            pst.source_extraction_id,
+            pst.source_type,
+            pst.source_id,
+            pst.operation_date,
+            pst.operation_time,
+            pst.amount,
+            pst.currency_id,
+            pst.contragent_to_id,
+            pst.raw_notes,
+            r.raw_payload AS receipt_payload,
+            r.description AS receipt_description,
+            le.legal_name AS receipt_legal_name,
+            le.tax_number AS receipt_tax_number,
+            c.currency_id AS currency_code
+        FROM processing.pre_staging_transactions pst
+        LEFT JOIN processing.receipts r ON pst.source_type = 'receipt' AND pst.source_id = r.id
+        LEFT JOIN dicts.legal_entities le ON r.legal_entity_id = le.id
+        LEFT JOIN dicts.dicts_currencies c ON pst.currency_id = c.id
+        WHERE pst.status_id = (
+            SELECT id FROM dicts.dict_statuses 
+            WHERE code = 'IMPORTED' AND entity_type = 'TRANSACTION'
+        )
+        ORDER BY pst.created_at ASC, pst.id ASC
+        LIMIT 1
+    """,
+    "UPDATE_PRE_STAGING_ENRICHED": """
+        UPDATE processing.pre_staging_transactions
+        SET 
+            status_id = %s,
+            updated_at = CURRENT_TIMESTAMP,
+            transaction_name = %s,
+            entity_id = %s,
+            registration_date = COALESCE(%s, operation_date, CURRENT_DATE),
+            operation_date = COALESCE(%s, operation_date),
+            operation_time = COALESCE(%s, operation_time),
+            category_id = %s,
+            responsible_id = %s,
+            contragent_from_id = %s,
+            contragent_to_id = COALESCE(%s, contragent_to_id),
+            account_id = %s,
+            type_id = %s,
+            amount = COALESCE(%s, amount),
+            raw_notes = %s,
+            ai_suggestions = %s::jsonb,
+            missing_fields = %s
+        WHERE id = %s
+    """,
+    "UPDATE_PRE_STAGING_STATUS": """
+        UPDATE processing.pre_staging_transactions
+        SET status_id = %s, updated_at = CURRENT_TIMESTAMP
+        WHERE id = %s
+    """,
+    "PROMOTE_PRE_STAGING_TO_STAGING": """
+        INSERT INTO audit.staging_transactions (
+            source_extraction_id,
+            status_id,
+            transaction_name,
+            entity_id,
+            registration_date,
+            operation_date,
+            operation_time,
+            category_id,
+            responsible_id,
+            contragent_from_id,
+            contragent_to_id,
+            account_id,
+            type_id,
+            amount,
+            currency_id,
+            code
+        )
+        SELECT 
+            source_extraction_id,
+            %s, -- status_id ('TRANSACTION', 'REVIEWED')
+            transaction_name,
+            entity_id,
+            COALESCE(registration_date, operation_date, CURRENT_DATE),
+            operation_date,
+            operation_time,
+            category_id,
+            responsible_id,
+            contragent_from_id,
+            contragent_to_id,
+            account_id,
+            type_id,
+            amount,
+            currency_id,
+            code
+        FROM processing.pre_staging_transactions
+        WHERE id = %s
+        RETURNING id
     """
+
 }

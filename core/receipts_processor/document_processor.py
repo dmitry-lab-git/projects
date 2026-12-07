@@ -47,6 +47,12 @@ class DocumentProcessor:
         # 2. Валюта
         currency_code = transaction.get("currency", "KZT")
         currency_uuid = db_fetch_val(conn, "GET_CURRENCY_BY_CODE", (currency_code,))
+
+        # Формируем description с учетом рукописной заметки
+        handwritten = (doc.get("handwritten_notes") or {}).get("raw_text")
+        description_parts = [p.strip() for p in (legal_name, f"Заметка: {handwritten}" if handwritten else None) if p and p.strip()]
+        receipt_description = " | ".join(description_parts) if description_parts else None
+
         
         # 3. Вставка чека
         db_execute(conn, "INSERT_RECEIPT", (

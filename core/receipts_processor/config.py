@@ -1,8 +1,9 @@
 import os
 
 # Профили проектов в Vault (platform_meta.vault)
-VAULT_PROJECT = os.getenv("RECEIPTS_DB_PROFILE", "receipts_processor")
-GEMINI_SECRET_PROJECT = os.getenv("GEMINI_SECRET_PROFILE", VAULT_PROJECT)
+VAULT_PROJECT = os.getenv("RECEIPTS_DB_PROFILE", "doc_ingress_hub_ledger")
+GEMINI_SECRET_PROJECT = os.getenv("GEMINI_SECRET_PROFILE", "doc_ingress_hub")
+
 
 # Директории по умолчанию (могут переопределяться аргументами run_receipts_pipeline)
 DEFAULT_INPUT_DIR = os.path.abspath(os.getenv("RECEIPTS_INPUT_DIR", "./data/input"))

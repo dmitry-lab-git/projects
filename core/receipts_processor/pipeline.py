@@ -19,6 +19,7 @@ from receipts_processor.document_processor import DocumentProcessor
 from receipts_processor.indexer import index_files
 from receipts_processor.prompt_manager import PROMPT_CONTENT
 from receipts_processor.status_manager import StatusRegistry
+from receipts_processor.transaction_enricher import run_enrichment_pipeline
 
 MAX_ITERATIONS = 200  # Жесткий предохранитель от бесконечного цикла за один запуск
 
@@ -212,6 +213,9 @@ def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn
 
     if iterations >= MAX_ITERATIONS:
         logging.warning(f"Достигнут лимит итераций ({MAX_ITERATIONS}) за один запуск. Остаток очереди будет обработан при следующем запуске.")
+
+    # Шаг 2: Обогащение новых записей в pre_staging_transactions через LLM
+    run_enrichment_pipeline(client=client, conn=conn)
 
 
 if __name__ == "__main__":

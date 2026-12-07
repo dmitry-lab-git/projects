@@ -26,6 +26,11 @@ class StatusRegistry:
             ('receipts', 'UNREADABLE'),
             ('receipts', 'REJECTED'),
             ('legal_entities', 'UNVERIFIED'),
+            ('TRANSACTION', 'IMPORTED'),
+            ('TRANSACTION', 'NEED_REVIEW'),
+            ('TRANSACTION', 'REVIEWED'),
+            ('TRANSACTION', 'POSTED'),
+            ('TRANSACTION', 'IMPORT_ERROR'),
         ]
 
         for table, status in status_definitions:
