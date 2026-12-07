@@ -61,3 +61,4 @@ web_studio/
 core/core.egg-info/
 home-node-linux/
 core/core.egg-info/
+*:Zone.Identifier
