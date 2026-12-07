@@ -1,15 +1,15 @@
 {
     "digital": {
-        "transactions": "2210",
-        "balance_snapshots": "163",
-        "verified_states": "11",
-        "pwa_staging_flow": "356",
+        "transactions": "2216",
+        "balance_snapshots": "164",
+        "verified_states": "12",
+        "pwa_staging_flow": "358",
         "receipts": {
-            "total_count": 195,
-            "with_blob_count": 190,
-            "linked_to_ledger_count": 192,
-            "expense_tx_total": 1298,
-            "expense_tx_confirmed": 184
+            "total_count": 196,
+            "with_blob_count": 191,
+            "linked_to_ledger_count": 196,
+            "expense_tx_total": 1302,
+            "expense_tx_confirmed": 188
         }
     },
     "textile": {
@@ -101,8 +101,8 @@
     },
     "version": {
         "ver": "VER-004",
-        "uvr": "UVR-071",
-        "date": "2026-12-07"
+        "uvr": "UVR-072",
+        "date": "2026-12-08"
     },
-    "updated_at": "08.12.2026 00:04:33"
+    "updated_at": "08.12.2026 01:33:26"
 }
