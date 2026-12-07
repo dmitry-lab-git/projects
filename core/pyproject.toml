@@ -4,13 +4,24 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "core"
-version = "0.1.0"
+version = "0.2.0"
+description = "Shared infrastructure, database pools, API managers, and ingress pipelines"
+requires-python = ">=3.11"
 dependencies = [
     "psycopg[binary]>=3.1",
     "psycopg_pool>=3.2",
     "PyYAML>=6.0",
     "cryptography>=42.0",
+    "google-genai>=1.0.0",
+    "Pillow>=10.0.0",
+    "pypdf>=4.0.0",
+    "python-magic>=0.4.27",
 ]
 
 [tool.setuptools.packages.find]
-include = ["db_connection*"]
+include = [
+    "db_connection*",
+    "api_manager*",
+    "si_connection*",
+    "core*",
+]

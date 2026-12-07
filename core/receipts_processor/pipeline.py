@@ -5,7 +5,7 @@ import shutil
 
 from api_manager.service import secure_api_call
 from core.db_utils.db_access import db_execute, db_fetch_row
-from db_connection import close_all_pools, get_conn
+from db_connection import get_conn
 from db_connection.vault_loader import get_secrets_for_project
 from receipts_processor.config import (
     DEFAULT_INPUT_DIR,
@@ -187,24 +187,21 @@ if __name__ == "__main__":
 
     logging.basicConfig(level=logging.INFO, force=True)
 
-    try:
-        secrets = get_secrets_for_project(GEMINI_SECRET_PROJECT)
-        api_key = (
-            secrets.get("GEMINI_API_KEY")
-            or secrets.get("GOOGLE_API_KEY")
-            or os.getenv("GEMINI_API_KEY")
-            or os.getenv("GOOGLE_API_KEY")
-        )
-        if not api_key:
-            raise RuntimeError(f"GEMINI_API_KEY не найден в Vault ({GEMINI_SECRET_PROJECT}) или окружении.")
+    secrets = get_secrets_for_project(GEMINI_SECRET_PROJECT)
+    api_key = (
+        secrets.get("GEMINI_API_KEY")
+        or secrets.get("GOOGLE_API_KEY")
+        or os.getenv("GEMINI_API_KEY")
+        or os.getenv("GOOGLE_API_KEY")
+    )
+    if not api_key:
+        raise RuntimeError(f"GEMINI_API_KEY не найден в Vault ({GEMINI_SECRET_PROJECT}) или окружении.")
 
-        client = genai.Client(api_key=api_key)
-        run_receipts_pipeline(
-            client=client,
-            prompt_text=PROMPT_CONTENT,
-            input_dir=DEFAULT_INPUT_DIR,
-            temp_dir=DEFAULT_TEMP_DIR,
-            output_dir=DEFAULT_OUTPUT_DIR,
-        )
-    finally:
-        close_all_pools()
+    client = genai.Client(api_key=api_key)
+    run_receipts_pipeline(
+        client=client,
+        prompt_text=PROMPT_CONTENT,
+        input_dir=DEFAULT_INPUT_DIR,
+        temp_dir=DEFAULT_TEMP_DIR,
+        output_dir=DEFAULT_OUTPUT_DIR,
+    )
