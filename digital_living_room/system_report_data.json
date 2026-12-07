@@ -5,11 +5,11 @@
         "verified_states": "11",
         "pwa_staging_flow": "355",
         "receipts": {
-            "total_count": 0,
-            "with_blob_count": 0,
-            "linked_to_ledger_count": 0,
-            "expense_tx_total": 0,
-            "expense_tx_confirmed": 0
+            "total_count": 195,
+            "with_blob_count": 190,
+            "linked_to_ledger_count": 192,
+            "expense_tx_total": 1298,
+            "expense_tx_confirmed": 184
         }
     },
     "textile": {
@@ -36,12 +36,73 @@
     },
     "recycling": {
         "period": "December 2026",
-        "disposition_records": []
+        "disposition_records": [
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Other waste (kitchen)",
+                "resource_type": "Non-recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.45,
+                "utilized_at": "2026-12-02 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Plastic",
+                "resource_type": "Recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.4,
+                "utilized_at": "2026-12-02 00:00:00",
+                "disposal_point_name": "Plastic container",
+                "disposal_point_type": "Plastic collection"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Food waste, solid",
+                "resource_type": "Organic",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 1.95,
+                "utilized_at": "2026-12-02 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Other waste (kitchen)",
+                "resource_type": "Non-recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.15,
+                "utilized_at": "2026-12-06 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Food waste, solid",
+                "resource_type": "Organic",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 2.2,
+                "utilized_at": "2026-12-06 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            }
+        ]
     },
     "version": {
         "ver": "VER-004",
         "uvr": "UVR-068",
         "date": "2026-12-07"
     },
-    "updated_at": "07.12.2026 17:19:30"
+    "updated_at": "07.12.2026 17:30:09"
 }
