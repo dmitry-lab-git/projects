@@ -27,3 +27,5 @@ acc_balance_snapshot_register = AccBalanceSnapshotRegister.__table__
 staging_table = StagingTransaction.__table__
 project_registry_table = ProjectRegistry.__table__
 project_metadata_table = ProjectMetadata.__table__
+
+from .pre_staging import PreStagingTransaction, PreStagingItemDTO, AiSuggestionOption

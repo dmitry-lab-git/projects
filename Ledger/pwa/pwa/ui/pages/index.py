@@ -104,6 +104,7 @@ def metrics_dashboard() -> rx.Component:
 def main_menu() -> rx.Component:
     return rx.hstack(
         rx.link(rx.button("Новая транзакция", variant="outline"), href="/new-transaction"),
+        rx.link(rx.button("Дообработка чеков", variant="outline"), href="/pre-staging"),
         rx.link(rx.button("Справочники", variant="outline"), href="/dictionaries"),
         rx.link(rx.button("Снимки баланса", variant="outline"), href="/snapshots"),
         rx.link(rx.button("Активные счета", variant="outline"), href="/active-accounts"),

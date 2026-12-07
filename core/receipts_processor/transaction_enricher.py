@@ -35,6 +35,15 @@ ENRICHMENT_PROMPT_TEMPLATE = """Ты — строгий финансовый к�
 6. Тип операции (`type_id`): при стандартном кассовом чеке покупки — расход (`TPE-002`), при чеке возврата — возврат (и `amount` со знаком минус `-`).
 7. Подсказки для оператора (`ai_suggestions`): сюда можно положить 1–2 наиболее вероятных кандидата из справочников с честной оценкой `confidence` (< 0.95), чтобы оператор в PWA мог выбрать их одним нажатием, но в `resolved_fields` они попадать НЕ должны.
 8. Используй ТОЛЬКО реальные UUID из предоставленных ниже справочников.
+9. Наименование транзакции (`transaction_name`): формируй строго по регламенту:
+   - Если в чеке распознаны конкретные товары/услуги — перечисли их через запятую БЕЗ префиксов «Чек —» и «Товары:» и без цен (например: "Сок Добрый, Стейк из семги, Соевые кусочки, Урбеч" или "Журнал с выкройками 'Я шью', Джинс ш-150 см. Черный деним").
+   - Если в чеке только одна обобщённая позиция (например, «Текстиль») — укажи позицию и продавца в скобках: "Текстиль (ИП Аленова О.В.)".
+   - Если список товаров пуст — укажи "Покупка — <Название продавца>" или текст из рукописной заметки.
+   - Если позиций много, перечисли первые товары так, чтобы общая длина не превышала 250 символов, и добавь в конце "… (+N поз.)".
+
+# В ФОРМАТ ОТВЕТА заменить описание поля transaction_name:
+    "transaction_name": "string (Перечисление купленных товаров через запятую по пункту 9 правил, до 250 символов)",
+
 
 СПРАВОЧНИКИ СИСТЕМЫ:
 {dictionaries_json}
@@ -208,6 +217,28 @@ def _format_dictionaries_compact(dicts_context: dict[str, Any]) -> str:
 
     return "\n".join(lines)
 
+def _normalize_tx_name(raw_name: str | None, max_len: int = 250) -> str | None:
+    if not raw_name:
+        return None
+    cleaned = " ".join(raw_name.strip().split())
+    if len(cleaned) <= max_len:
+        return cleaned
+
+    parts = [p.strip() for p in cleaned.split(",") if p.strip()]
+    if len(parts) <= 1:
+        return cleaned[: max_len - 1].rstrip() + "…"
+
+    acc: list[str] = []
+    for idx, part in enumerate(parts):
+        remaining = len(parts) - idx
+        suffix = f", … (+{remaining} поз.)"
+        candidate = ", ".join(acc + [part])
+        if len(candidate) + len(suffix) > max_len and acc:
+            return ", ".join(acc) + suffix
+        acc.append(part)
+
+    return ", ".join(acc)[:max_len]
+
 
 def run_enrichment_pipeline(client, conn) -> None:
     """Обогащает записи pre_staging_transactions в статусе IMPORTED через LLM."""
@@ -286,7 +317,9 @@ def run_enrichment_pipeline(client, conn) -> None:
             # Валидируем UUID по справочникам
             entity_id = _sanitize_uuid(rf.get("entity_id"), valid_uuids)
             category_id = _sanitize_uuid(rf.get("category_id"), valid_uuids)
-            responsible_id = _sanitize_uuid(rf.get("responsible_id"), valid_uuids)
+            responsible_id = _sanitize_uuid(rf.get("responsible_id"), valid_uuids) or (
+                str(row["responsible_id"]) if row.get("responsible_id") else None
+            )
             contragent_from_id = _sanitize_uuid(rf.get("contragent_from_id"), valid_uuids)
             contragent_to_id = _sanitize_uuid(rf.get("contragent_to_id"), valid_uuids) or (
                 str(row["contragent_to_id"]) if row.get("contragent_to_id") else None
@@ -294,7 +327,7 @@ def run_enrichment_pipeline(client, conn) -> None:
             account_id = _sanitize_uuid(rf.get("account_id"), valid_uuids)
             type_id = _sanitize_uuid(rf.get("type_id"), valid_uuids)
 
-            tx_name = (rf.get("transaction_name") or "").strip()[:512] or None
+            tx_name = _normalize_tx_name(rf.get("transaction_name"), max_len=250)
             op_date = rf.get("operation_date") or row.get("operation_date")
             op_time = rf.get("operation_time") or row.get("operation_time")
             amount = rf.get("amount") if rf.get("amount") is not None else row.get("amount")

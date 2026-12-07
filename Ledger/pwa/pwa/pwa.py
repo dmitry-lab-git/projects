@@ -13,6 +13,7 @@ from .ui.pages.project_editor import project_editor_page
 # Импорт страницы тайм-трекера для ее автоматической регистрации через декоратор @rx.page
 from .ui.pages.time_tracker import time_tracker_page
 from src.services.cron.jobs.traffic_limit import check_traffic_limit
+from .ui.pages.pre_staging import pre_staging_page
 
 from apscheduler.schedulers.background import BackgroundScheduler
 import atexit
