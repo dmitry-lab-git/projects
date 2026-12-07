@@ -30,29 +30,23 @@ SUPPORTED_DOCS = {'application/pdf'}
 
 def validate_file(file_path: str, file_hash: str, file_mime: str, conn) -> tuple[str, str | None]:
     try:
-        # 0. Первичная проверка расширения по белому списку
         if not file_path.lower().endswith(VALID_EXTENSIONS):
             return STATUS_REJECTED, f'Unsupported extension: {os.path.splitext(file_path)[1]}'
 
-        # 1. Глобальный дубликат
         if db_fetch_val(conn, "CHECK_FINISHED_BY_HASH", (file_hash,)):
             return STATUS_REJECTED, 'Global Duplicate'
 
-        # 2. Пустой файл
         if os.path.getsize(file_path) == 0:
             return STATUS_REJECTED, 'Empty file'
 
-        # 3. MIME-type через сигнатуру
         if file_mime not in SUPPORTED_IMAGES and file_mime not in SUPPORTED_DOCS:
             return STATUS_REJECTED, f'Unsupported MIME-type: {file_mime}'
 
-        # 4. Разрешение (для картинок)
         if file_mime in SUPPORTED_IMAGES:
             with Image.open(file_path) as img:
                 if img.width < 400 or img.height < 400:
                     return STATUS_REJECTED, 'Low Resolution'
 
-        # 5. Защита паролем (для PDF)
         if file_mime in SUPPORTED_DOCS:
             reader = PdfReader(file_path)
             if reader.is_encrypted:
@@ -108,7 +102,7 @@ def prepare_blob_payload(file_path: str, file_mime: str):
 
     compressed_size = len(compressed_data)
     ratio = round((1 - (compressed_size / original_size)) * 100, 2) if original_size > 0 else 0.00
-    ratio = min(ratio, 999.99)  # защита от переполнения numeric(5, 2)
+    ratio = min(ratio, 999.99)
 
     return compressed_data, stored_mime, original_size, compressed_size, ratio
 
@@ -120,13 +114,11 @@ def _collect_receipt_files(input_dir: str) -> list[tuple[str, str, bool]]:
     """
     collected: list[tuple[str, str, bool]] = []
 
-    # 1. Обычные чеки из корня input_dir
     for f in os.listdir(input_dir):
         full_path = os.path.join(input_dir, f)
         if os.path.isfile(full_path) and not f.startswith(".") and f.lower().endswith(VALID_EXTENSIONS):
             collected.append((os.path.abspath(full_path), f, False))
 
-    # 2. Важные чеки из подпапки Important (остаются на месте после копирования)
     important_dir = os.path.join(input_dir, "Important")
     if os.path.isdir(important_dir):
         for f in os.listdir(important_dir):
@@ -163,7 +155,6 @@ def index_files(conn, input_dir: str, temp_dir: str) -> None:
             logging.error(f"Не удалось прочитать файл {filename}: {read_err}")
             continue
 
-        # Проверяем наличие файла одновременно в source_files и source_file_blobs
         existing = db_fetch_row(conn, "GET_FILE_AND_BLOB_STATUS_BY_HASH", (file_hash,))
 
         if existing:
@@ -172,7 +163,6 @@ def index_files(conn, input_dir: str, temp_dir: str) -> None:
 
             if has_blob:
                 if is_important:
-                    # Важный файл уже проиндексирован ранее — просто не трогаем его
                     continue
                 logging.info(f"Полный дубликат (есть и в source_files, и в source_file_blobs): {filename} ({existing_id})")
                 dup_dir = os.path.join(temp_dir, "duplicates")
@@ -180,7 +170,6 @@ def index_files(conn, input_dir: str, temp_dir: str) -> None:
                 shutil.move(src_path, dup_path)
                 continue
 
-            # Запись в source_files есть, а в source_file_blobs отсутствует — дозаполняем BLOB
             try:
                 compressed_data, stored_mime, orig_sz, comp_sz, ratio = prepare_blob_payload(src_path, file_mime)
 
@@ -204,11 +193,11 @@ def index_files(conn, input_dir: str, temp_dir: str) -> None:
                 logging.error(f"Ошибка при дозаписи BLOB для {filename}: {e}")
             continue
 
-        # --- Новый файл: полная индексация + BLOB ---
         file_uuid = str(uuid.uuid4())
         uuid_filename, temp_path = build_uuid_dest_path(temp_dir, filename, file_uuid)
         file_size = os.path.getsize(src_path)
         file_date = datetime.datetime.fromtimestamp(os.path.getmtime(src_path)).date()
+        ingress_zone = "receipts_income/Important" if is_important else "receipts_income"
 
         status_code, reason = validate_file(src_path, file_hash, file_mime, conn)
         status_id = get_status_id(conn, 'source_files', status_code)
@@ -228,6 +217,9 @@ def index_files(conn, input_dir: str, temp_dir: str) -> None:
                     status_id,
                     reason,
                     file_date,
+                    ingress_zone,
+                    is_important,
+                    filename[:255],
                 ))
                 if inserted_id and blob_payload is not None:
                     compressed_data, stored_mime, orig_sz, comp_sz, ratio = blob_payload
@@ -252,3 +244,5 @@ def index_files(conn, input_dir: str, temp_dir: str) -> None:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, force=True)
     with get_conn(VAULT_PROJECT) as conn:
+        index_files(conn, DEFAULT_INPUT_DIR, DEFAULT_TEMP_DIR)
+    logging.info("Индексация завершена успешно.")

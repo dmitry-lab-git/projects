@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 import shutil
 
 from api_manager.service import secure_api_call
@@ -29,17 +30,53 @@ def safe_parse_json(result):
     if isinstance(result, (dict, list)):
         return result
     try:
-        clean_result = result.strip()
-        if clean_result.startswith('```'):
-            parts = clean_result.split('```')
-            clean_result = parts[1] if len(parts) > 1 else parts[0]
-            if clean_result.lower().startswith('json'):
-                clean_result = clean_result[4:]
-            clean_result = clean_result.strip()
-        return json.loads(clean_result)
+        match = re.search(r"\{.*\}", result, re.DOTALL)
+        if not match:
+            logging.error(f"safe_parse_json: JSON-объект не найден в ответе: {result[:120]}...")
+            return None
+        parsed = json.loads(match.group(0))
+        # Защита от превышения длины БИН/ИИН (> 12 символов) при OCR
+        for doc in parsed.get("extracted_documents", []):
+            le = doc.get("legal_entity")
+            if isinstance(le, dict):
+                bin_val = le.get("legal_entity_bin_iin")
+                if bin_val and len(str(bin_val).strip()) > 12:
+                    le["legal_entity_bin_iin"] = None
+        return parsed
     except Exception as e:
         logging.error(f"safe_parse_json: Ошибка парсинга: {e}. Сырой ответ: {result[:100]}...")
         return None
+
+
+def _build_receipt_doc_title(documents: list[dict]) -> str:
+    """Формирует человекочитаемый doc_title на основе распознанных чеков."""
+    if not documents:
+        return "Чек (не распознан)"
+
+    first = documents[0]
+    le = first.get("legal_entity") or {}
+    tx = first.get("transaction") or {}
+    items = first.get("items") or []
+
+    merchant = (le.get("legal_entity_name") or "").strip()
+    if not merchant and items:
+        merchant = (items[0].get("name") or "").strip()
+    if not merchant:
+        merchant = "Неизвестный продавец"
+
+    total_sum = sum(float((d.get("transaction") or {}).get("total_amount") or 0) for d in documents)
+    currency = (tx.get("currency") or "KZT").strip()
+    op_date = (tx.get("operation_date") or "").strip()
+
+    amount_str = f"{total_sum:g} {currency}"
+    date_part = f" ({op_date})" if op_date else ""
+
+    if len(documents) == 1:
+        title = f"Чек: {merchant} — {amount_str}{date_part}"
+    else:
+        title = f"Чеки ({len(documents)} шт.): {merchant} и др. — {amount_str}{date_part}"
+
+    return title[:255]
 
 
 def run_receipts_pipeline(
@@ -92,13 +129,11 @@ def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn
         file_uuid = str(file_record.get('id') or file_record.get('file_uuid'))
         file_path = file_record.get('file_path')
 
-        # 1. Защита от повторной выборки одного и того же ID (анти-зацикливание)
         if file_uuid in seen_ids:
             logging.critical(f"АВАРИЙНАЯ ОСТАНОВКА: Файл {file_uuid} повторно попал в выборку! Проверьте UPDATE_FILE_STATUS.")
             break
         seen_ids.add(file_uuid)
 
-        # 2. Защита от отсутствующих на диске файлов (переводим в DELETED без вызова API)
         if not file_path or not os.path.exists(file_path):
             logging.warning(f"Файл {file_uuid} не найден на диске ({file_path}). Переводим в статус DELETED.")
             with conn.transaction():
@@ -108,7 +143,6 @@ def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn
         logging.info(f"Взят в работу файл [{iterations}/{MAX_ITERATIONS}]: {file_uuid}")
 
         try:
-            # Переводим в статус PROCESSING
             with conn.transaction():
                 db_execute(conn, "UPDATE_FILE_STATUS", (status_processing, file_uuid))
 
@@ -141,10 +175,10 @@ def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn
                 continue
 
             final_path = os.path.abspath(os.path.join(output_dir, os.path.basename(file_path)))
+            doc_title = _build_receipt_doc_title(documents)
             all_docs_saved = True
             save_errors = []
 
-            # Сохраняем все распознанные чеки в одной транзакции
             with conn.transaction():
                 for idx, doc in enumerate(documents, start=1):
                     success, error = DocumentProcessor.process_and_save(
@@ -155,15 +189,13 @@ def _execute_pipeline(client, prompt_text, input_dir, temp_dir, output_dir, conn
                         save_errors.append(f"doc#{idx}: {error}")
 
                 if not all_docs_saved:
-                    # Откатываем частичную запись чеков, чтобы не дублировать их при повторной проверке
                     raise ValueError(f"Ошибка сохранения чеков в мульти-документе: {'; '.join(save_errors)}")
 
-                db_execute(conn, "UPDATE_FILE_STATUS_AND_PATH", (status_finished, final_path, file_uuid))
+                db_execute(conn, "UPDATE_FILE_COMPLETED", (status_finished, final_path, doc_title, file_uuid))
 
-            # Перемещаем файл на диске ПОСЛЕ успешного коммита транзакции в БД
             try:
                 shutil.move(file_path, final_path)
-                logging.info(f"Файл {file_uuid} успешно завершен и перемещен в {final_path}.")
+                logging.info(f"Файл {file_uuid} завершён ({doc_title}) и перемещён в {final_path}.")
             except Exception as move_err:
                 logging.error(f"Файл {file_uuid}: данные сохранены, но сбой перемещения в {final_path}: {move_err}")
                 with conn.transaction():

@@ -20,8 +20,12 @@ QUERIES = {
     """,
     "INSERT_SOURCE_FILE": """
         INSERT INTO processing.source_files 
-        (id, file_name, file_path, file_size, file_hash, status_id, reject_reason, created_at, upload_date) 
-        VALUES (%s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, %s)
+        (
+            id, file_name, file_path, file_size, file_hash, status_id,
+            reject_reason, created_at, upload_date, ingress_zone, is_important,
+            doc_type, doc_title
+        ) 
+        VALUES (%s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, %s, %s, %s, 'RECEIPT', %s)
         ON CONFLICT (file_hash) DO NOTHING
         RETURNING id
     """,
@@ -55,6 +59,14 @@ QUERIES = {
     "UPDATE_FILE_STATUS_AND_PATH": """
         UPDATE processing.source_files
         SET status_id = %s, file_path = %s
+        WHERE id = %s
+    """,
+    "UPDATE_FILE_COMPLETED": """
+        UPDATE processing.source_files
+        SET status_id = %s,
+            file_path = %s,
+            doc_type = 'RECEIPT',
+            doc_title = %s
         WHERE id = %s
     """,
     "CHECK_FINISHED_BY_HASH": """
