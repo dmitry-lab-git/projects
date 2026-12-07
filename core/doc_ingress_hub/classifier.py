@@ -10,6 +10,8 @@ try:
         ALLOWED_DOMAINS,
         INGRESS_STORAGE,
         PROMPT_PATH,
+        RECEIPTS_IMPORTANT_DIR,
+        RECEIPTS_INPUT_DIR,
         TRIAGE_MODEL,
         UNSORTED_DIR_NAME,
         get_ledger_conn,
@@ -19,6 +21,8 @@ except ModuleNotFoundError:
         ALLOWED_DOMAINS,
         INGRESS_STORAGE,
         PROMPT_PATH,
+        RECEIPTS_IMPORTANT_DIR,
+        RECEIPTS_INPUT_DIR,
         TRIAGE_MODEL,
         UNSORTED_DIR_NAME,
         get_ledger_conn,
@@ -34,7 +38,7 @@ def _parse_triage_json(raw_text: str) -> dict | None:
     if clean.startswith("```"):
         parts = clean.split("```")
         clean = parts[1] if len(parts) > 1 else parts[0]
-        if clean.startswith("json"):
+        if clean.lower().startswith("json"):
             clean = clean[4:]
     try:
         return json.loads(clean.strip())
@@ -52,20 +56,34 @@ def _normalize_domain(raw_domain: str | None) -> str | None:
     return None
 
 
-def _move_file_to_folder(src_path: Path, folder_name: str) -> Path:
-    target_dir = INGRESS_STORAGE / folder_name
+def _get_unique_dest_path(target_dir: Path, filename: str) -> Path:
+    """Генерирует уникальный путь в целевой папке, избегая перезаписи файлов."""
     target_dir.mkdir(parents=True, exist_ok=True)
-    dest_path = target_dir / src_path.name
-
-    if dest_path.exists() and dest_path != src_path:
-        stem, suffix = src_path.stem, src_path.suffix
+    dest_path = target_dir / filename
+    if dest_path.exists():
+        stem = Path(filename).stem
+        suffix = Path(filename).suffix
         counter = 1
         while dest_path.exists():
             dest_path = target_dir / f"{stem}_{counter}{suffix}"
             counter += 1
+    return dest_path
 
-    if src_path != dest_path:
-        shutil.move(str(src_path), str(dest_path))
+
+def _move_file_to_folder(src_path: Path, folder_name: str) -> Path:
+    target_dir = INGRESS_STORAGE / folder_name
+    if src_path.parent.resolve() == target_dir.resolve():
+        return src_path
+    dest_path = _get_unique_dest_path(target_dir, src_path.name)
+    shutil.move(str(src_path), str(dest_path))
+    return dest_path
+
+
+def _route_receipt_to_processor(src_path: Path, original_name: str, is_important: bool = False) -> Path:
+    """Копирует обнаруженный чек во входную директорию receipts_processor для Этапа 3."""
+    receipts_dir = Path(RECEIPTS_IMPORTANT_DIR if is_important else RECEIPTS_INPUT_DIR)
+    dest_path = _get_unique_dest_path(receipts_dir, original_name)
+    shutil.copy2(str(src_path), str(dest_path))
     return dest_path
 
 
@@ -87,16 +105,24 @@ def run_ai_triage(conn, client, ledger_conn=None) -> int:
     classified_count = 0
     seen_ids = set()
 
+    status_ingested_id = get_status_id(conn, "source_files", "INGESTED")
+    status_ready_id = get_status_id(conn, "source_files", "READY_TO_SEND")
+    status_unknown_id = get_status_id(conn, "source_files", "UNKNOWN")
+    status_classified_id = get_status_id(conn, "source_files", "CLASSIFIED")
+    status_deleted_id = get_status_id(conn, "source_files", "DELETED")
+    status_error_id = get_status_id(conn, "source_files", "API_ERROR")
+
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT id, file_path, file_name
+            SELECT id, file_path, file_name, COALESCE(is_important, false)
             FROM file_storage.source_files
             WHERE doc_type = 'PENDING'
+              AND status_id = %s
             ORDER BY created_at ASC
             LIMIT %s
             """,
-            (MAX_TRIAGE_BATCH,),
+            (status_ingested_id, MAX_TRIAGE_BATCH),
         )
         pending_rows = cur.fetchall()
 
@@ -104,13 +130,7 @@ def run_ai_triage(conn, client, ledger_conn=None) -> int:
         logging.info("[Classifier] Нет новых файлов для AI-классификации.")
         return 0
 
-    status_ready_id = get_status_id(conn, "source_files", "READY_TO_SEND")
-    status_unknown_id = get_status_id(conn, "source_files", "UNKNOWN")
-    status_classified_id = get_status_id(conn, "source_files", "CLASSIFIED")
-    status_deleted_id = get_status_id(conn, "source_files", "DELETED")
-    status_error_id = get_status_id(conn, "source_files", "API_ERROR")
-
-    for file_uuid, file_path, file_name in pending_rows:
+    for file_uuid, file_path, file_name, is_important in pending_rows:
         uid_str = str(file_uuid)
         if uid_str in seen_ids:
             logging.critical(f"[Classifier] Повторный ID в выборке: {uid_str}. Прерываем цикл.")
@@ -136,6 +156,8 @@ def run_ai_triage(conn, client, ledger_conn=None) -> int:
 
         logging.info(f"[Classifier] Классификация файла: {file_name} ({uid_str})")
         moved_path: Path | None = None
+        copied_receipt_path: Path | None = None
+
         try:
             if ledger_conn is not None:
                 response = _call_api_via_ledger(ledger_conn, client, prompt_text, uid_str, str(current_path))
@@ -159,11 +181,21 @@ def run_ai_triage(conn, client, ledger_conn=None) -> int:
                 target_status_id = status_classified_id
 
             final_path = current_path
-            if doc_type != "RECEIPT":
+
+            if doc_type == "RECEIPT":
+                # Передаём копию чека во входную папку receipts_processor (учитывая Important)
+                copied_receipt_path = _route_receipt_to_processor(
+                    current_path, file_name, is_important=is_important
+                )
+                logging.info(f"[Classifier] Чек скопирован в очередь обработки: {copied_receipt_path}")
+            elif not is_important:
+                # Обычные файлы раскладываем по папкам доменов; Important оставляем на месте
                 target_folder = domain if domain is not None else UNSORTED_DIR_NAME
                 final_path = _move_file_to_folder(current_path, target_folder)
                 if final_path != current_path:
                     moved_path = final_path
+            else:
+                logging.info(f"[Classifier] Файл [IMPORTANT] оставлен на исходном месте: {current_path}")
 
             with conn.cursor() as cur:
                 cur.execute(
@@ -192,6 +224,12 @@ def run_ai_triage(conn, client, ledger_conn=None) -> int:
                     shutil.move(str(moved_path), str(current_path))
                 except Exception as rollback_err:
                     logging.error(f"[Classifier] Не удалось вернуть файл {moved_path} назад: {rollback_err}")
+
+            if copied_receipt_path and copied_receipt_path.exists():
+                try:
+                    copied_receipt_path.unlink(missing_ok=True)
+                except Exception as unlink_err:
+                    logging.error(f"[Classifier] Не удалось удалить копию чека {copied_receipt_path}: {unlink_err}")
 
             logging.error(f"[Classifier] Сбой на файле {uid_str}: {e}. Переводим в API_ERROR.")
             with conn.cursor() as cur:

@@ -1,8 +1,15 @@
+import builtins
 import logging
 import os
 import sys
 from pathlib import Path
 from google import genai
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    force=True,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -30,10 +37,12 @@ except Exception as e:
 
 def _install_pool_shutdown_hook():
     prev_hook = sys.unraisablehook
+    finalization_err = getattr(builtins, "PythonFinalizationError", None)
 
     def _hook(unraisable):
         if (
-            unraisable.exc_type is PythonFinalizationError
+            finalization_err is not None
+            and unraisable.exc_type is finalization_err
             and getattr(unraisable.object, "__name__", "") == "ConnectionPool.__del__"
         ):
             return
@@ -50,20 +59,31 @@ def run_master_pipeline():
         raise ValueError("GEMINI_API_KEY не найден ни в Vault, ни в окружении")
 
     client = genai.Client(api_key=api_key)
+    has_errors = False
 
+    # ЭТАП 1: Захват файлов (управляет собственным подключением к БД)
+    try:
+        logging.info("=== ЭТАП 1: Захват файлов из Ingress ===")
+        ingest_stats = run_ingestion()
+        if ingest_stats.get("errors", 0) > 0:
+            has_errors = True
+    except Exception as e:
+        has_errors = True
+        logging.error(f"[MasterPipeline] Ошибка на этапе захвата (Ingestor): {e}", exc_info=True)
+
+    # ЭТАП 2: AI-классификация и индексация
     try:
         with hub_config.get_household_conn() as conn, hub_config.get_ledger_conn() as ledger_conn:
-            logging.info("=== ЭТАП 1: Захват файлов из Ingress ===")
-            run_ingestion()
-
             logging.info("=== ЭТАП 2: AI-классификация и индексация (Triage) ===")
             run_ai_triage(conn, client, ledger_conn=ledger_conn)
 
             # logging.info("=== ЭТАП 4: Очистка буфера старше 90 дней ===")
             # run_buffer_cleanup(conn)
     except Exception as e:
-        logging.error(f"[MasterPipeline] Ошибка на этапах doc_ingress_hub: {e}", exc_info=True)
+        has_errors = True
+        logging.error(f"[MasterPipeline] Ошибка на этапе классификации (Triage): {e}", exc_info=True)
 
+    # ЭТАП 3: Предметный обработчик чеков
     if run_receipts_pipeline is not None:
         logging.info("=== ЭТАП 3: Запуск предметного обработчика чеков (receipts_processor) ===")
         try:
@@ -77,13 +97,13 @@ def run_master_pipeline():
                     conn=ledger_conn,
                 )
         except Exception as e:
+            has_errors = True
             logging.error(f"[MasterPipeline] Ошибка в receipts_processor: {e}", exc_info=True)
+
+    if has_errors:
+        logging.error("[MasterPipeline] Выполнение завершено с ошибками. Возвращаем код 1.")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(message)s",
-        force=True,
-    )
     run_master_pipeline()

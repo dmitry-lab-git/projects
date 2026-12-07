@@ -1,4 +1,5 @@
 import os
+from datetime import datetime
 from pathlib import Path
 from db_connection import get_conn, get_cursor
 from db_connection.vault_loader import get_secrets_for_project
@@ -71,12 +72,13 @@ def get_ingress_db_connection():
     """Совместимость со старыми вызовами: возвращает соединение к БД чеков (ledger)."""
     return get_conn(LEDGER_DB_PROFILE)
 
+
 # Пути для контура обработки чеков (receipts_processor)
 RECEIPTS_INPUT_DIR = Path(
     os.getenv("RECEIPTS_INPUT_DIR", str(RECEIPTS_INGRESS_DIR))
 )
 RECEIPTS_TEMP_DIR = Path(
-    os.getenv("RECEIPTS_TEMP_DIR", str(ARCHIVE_STORAGE / "2026-12-06"))
+    os.getenv("RECEIPTS_TEMP_DIR", str(ARCHIVE_STORAGE / datetime.now().strftime("%Y-%m-%d")))
 )
 RECEIPTS_OUTPUT_DIR = Path(
     os.getenv("RECEIPTS_OUTPUT_DIR", str(INGRESS_STORAGE / "finance"))
