@@ -3,7 +3,12 @@
         "transactions": "2210",
         "balance_snapshots": "163",
         "verified_states": "11",
-        "pwa_staging_flow": "355"
+        "pwa_staging_flow": "355",
+        "receipts": {
+            "total_count": 195,
+            "with_blob_count": 190,
+            "linked_to_ledger_count": 192
+        }
     },
     "textile": {
         "projects_implemented": "52",
@@ -94,8 +99,8 @@
     },
     "version": {
         "ver": "VER-004",
-        "uvr": "UVR-063",
+        "uvr": "UVR-067",
         "date": "2026-12-07"
     },
-    "updated_at": "07.12.2026 11:47:39"
+    "updated_at": "07.12.2026 15:58:38"
 }
