@@ -50,7 +50,19 @@ def update_pwa_dashboard_metrics(force: bool = False):
     logger.info(f"CRON: Запуск обновления метрик (force={force})...")
     
     # Инициализация дефолтных значений
-    digital_metrics = {"transactions": "0", "balance_snapshots": "0", "verified_states": "0", "pwa_staging_flow": "0"}
+    digital_metrics = {
+        "transactions": "0",
+        "balance_snapshots": "0",
+        "verified_states": "0",
+        "pwa_staging_flow": "0",
+        "receipts": {
+            "total_count": 0,
+            "with_blob_count": 0,
+            "linked_to_ledger_count": 0,
+            "expense_tx_total": 0,
+            "expense_tx_confirmed": 0
+        }
+    }
     textile_metrics = {"projects_implemented": "0", "finished_products": "0", "material_consumption_m": 0.0}
     repair_metrics = {"total_projects": "0", "completed_projects": "0", "planning_projects": "0", "outsourced_count": "0", "outsource_share_percent": "0.0", "disposed_count": "0"}
     gardening_metrics = {"total_flowers": 0, "flowering_count": 0, "seeds_germinating": 0, "free_const_boxes_count": 0, "free_seedling_boxes_count": 0, "free_transplant_boxes_count": 0, "active_alerts_count": 0}
@@ -72,12 +84,31 @@ def update_pwa_dashboard_metrics(force: bool = False):
             
             if ledger_res:
                 tx, snap, ver_log, staging = ledger_res
-                digital_metrics = {
-                    "transactions": str(tx),
-                    "balance_snapshots": str(snap),
-                    "verified_states": str(ver_log),
-                    "pwa_staging_flow": str(staging)
-                }
+                digital_metrics["transactions"] = str(tx)
+                digital_metrics["balance_snapshots"] = str(snap)
+                digital_metrics["verified_states"] = str(ver_log)
+                digital_metrics["pwa_staging_flow"] = str(staging)
+
+            # Получение метрик по чекам и подтвержденности расходов
+            try:
+                receipts_res = ledger_session.execute(text("""
+                    SELECT total_receipts, receipts_with_blob, linked_receipts,
+                           total_expense_tx, confirmed_expense_tx
+                    FROM reports.v_receipts_metrics LIMIT 1;
+                """)).fetchone()
+
+                if receipts_res:
+                    r_tot, r_blob, r_link, exp_tot, exp_conf = receipts_res
+                    digital_metrics["receipts"] = {
+                        "total_count": int(r_tot or 0),
+                        "with_blob_count": int(r_blob or 0),
+                        "linked_to_ledger_count": int(r_link or 0),
+                        "expense_tx_total": int(exp_tot or 0),
+                        "expense_tx_confirmed": int(exp_conf or 0)
+                    }
+            except Exception as e:
+                ledger_session.rollback()
+                logger.warning(f"CRON: Представление reports.v_receipts_metrics недоступно: {e}")
 
             # Получение актуальной версии из схемы reports
             version_data = fetch_version(ledger_session)
@@ -196,11 +227,9 @@ def update_pwa_dashboard_metrics(force: bool = False):
 
         except Exception as inner_db_error:
             logger.error(f"CRON: Внутренняя ошибка выполнения запросов в Household БД: {inner_db_error}")
-
         finally:
             if hasattr(household_session, "close"):
                 household_session.close()
-
     except Exception as e:
         logger.error(f"CRON Ошибка подключения к базе Household: {e}")
 
@@ -208,7 +237,6 @@ def update_pwa_dashboard_metrics(force: bool = False):
     try:
         tz_almaty = timezone(timedelta(hours=5))
         formatted_date = datetime.now(tz_almaty).strftime("%d.%m.%Y %H:%M:%S")
-
         full_payload = {
             "digital": digital_metrics,
             "textile": textile_metrics,
@@ -225,10 +253,8 @@ def update_pwa_dashboard_metrics(force: bool = False):
             try:
                 with open(SYSTEM_REPORT_FILE, "r", encoding="utf-8") as f_old:
                     old_data = json.load(f_old)
-
                 old_comparable = {k: v for k, v in old_data.items() if k != "updated_at"}
                 new_comparable = {k: v for k, v in full_payload.items() if k != "updated_at"}
-
                 if old_comparable == new_comparable:
                     has_changes = False
             except Exception as read_err:
@@ -238,7 +264,6 @@ def update_pwa_dashboard_metrics(force: bool = False):
             logger.info("CRON: Данные метрик не изменились, пропуск сохранения и пуша.")
             finish_run(run_id, status="SUCCESS", details={"skipped_push": True, "reason": "no_changes"})
             return
-
 
         # Запись system_report_data.json
         os.makedirs(os.path.dirname(SYSTEM_REPORT_FILE), exist_ok=True)
@@ -266,9 +291,11 @@ def update_pwa_dashboard_metrics(force: bool = False):
             ],
             commit_message=f"Auto-update metrics: {formatted_date}"
         )
+
         if pushed:
             finish_run(run_id, status="SUCCESS", details={
                 "transactions": digital_metrics["transactions"],
+                "receipts_total": digital_metrics["receipts"]["total_count"],
                 "version": version_data["uvr"],
                 "git_pushed": True
             })
@@ -279,9 +306,8 @@ def update_pwa_dashboard_metrics(force: bool = False):
                 "error": "git push failed"
             })
             logger.warning("CRON: Пуш не удался")
-            
+
     except Exception as general_error:
         logger.error(f"CRON Критическая ошибка: {str(general_error)}", exc_info=True)
         finish_run(run_id, status="FAILED", exit_code=1, details={"error": str(general_error)})
         raise general_error
-
