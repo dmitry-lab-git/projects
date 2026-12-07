@@ -254,29 +254,36 @@ async function loadDashboardMetrics() {
                 const total = Number(dig.receipts.total_count || 0);
                 const withBlob = Number(dig.receipts.with_blob_count || 0);
                 const linked = Number(dig.receipts.linked_to_ledger_count || 0);
+                const expTotal = Number(dig.receipts.expense_tx_total || 0);
+                const expConfirmed = Number(dig.receipts.expense_tx_confirmed || 0);
 
                 const blobPct = total > 0 ? Math.round((withBlob / total) * 100) : 0;
-                const linkedPct = total > 0 ? Math.round((linked / total) * 100) : 0;
+                const expenseCoveragePct = expTotal > 0 ? ((expConfirmed / expTotal) * 100).toFixed(1) : '0.0';
 
                 digitalSections.push({
-                    title: 'Receipts & Verification Registry',
+                    title: 'Receipts & Expense Verification',
                     rows: [
                         {
                             label: 'Receipts in DB (processing.receipts)',
-                            value: total.toLocaleString('en-US'),
-                            highlight: true
+                            value: total.toLocaleString('en-US')
                         },
                         {
                             label: 'BLOB Confirmed (source_file_blobs)',
                             value: `${withBlob.toLocaleString('en-US')} (${blobPct}%)`
                         },
                         {
-                            label: 'Linked to Ledger Transactions',
-                            value: `${linked.toLocaleString('en-US')} (${linkedPct}%)`
+                            label: 'Receipts Linked to Transactions',
+                            value: linked.toLocaleString('en-US')
+                        },
+                        {
+                            label: 'Expense Transactions Confirmed',
+                            value: `${expConfirmed.toLocaleString('en-US')} / ${expTotal.toLocaleString('en-US')} (${expenseCoveragePct}%)`,
+                            highlight: true
                         }
                     ]
                 });
             }
+
 
             registerCardModal('digital', '.card.digital', 'Digital (Core & Ledger)', 'CORE TELEMETRY & RECEIPTS', digitalSections);
         }
