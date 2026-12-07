@@ -3,7 +3,7 @@
         "transactions": "2210",
         "balance_snapshots": "163",
         "verified_states": "11",
-        "pwa_staging_flow": "355",
+        "pwa_staging_flow": "356",
         "receipts": {
             "total_count": 195,
             "with_blob_count": 190,
@@ -104,5 +104,5 @@
         "uvr": "UVR-071",
         "date": "2026-12-07"
     },
-    "updated_at": "07.12.2026 22:50:07"
+    "updated_at": "08.12.2026 00:04:33"
 }
