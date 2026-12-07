@@ -62,3 +62,4 @@ core/core.egg-info/
 home-node-linux/
 core/core.egg-info/
 *:Zone.Identifier
+Ledger/pwa/src/services/cron/jobs/archive_success.flag
