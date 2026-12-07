@@ -1,8 +1,19 @@
+import atexit
 from contextlib import contextmanager
 from psycopg_pool import ConnectionPool
 from .config import get_config
 
 _pools: dict[str, ConnectionPool] = {}
+
+
+def close_all_pools() -> None:
+    while _pools:
+        _, pool = _pools.popitem()
+        pool.close()
+
+
+atexit.register(close_all_pools)
+
 
 def get_pool(project: str = "household") -> ConnectionPool:
     if project not in _pools:
@@ -13,10 +24,12 @@ def get_pool(project: str = "household") -> ConnectionPool:
         )
     return _pools[project]
 
+
 @contextmanager
 def get_conn(project: str = "household"):
     with get_pool(project).connection() as conn:
         yield conn
+
 
 @contextmanager
 def get_cursor(project: str = "household"):

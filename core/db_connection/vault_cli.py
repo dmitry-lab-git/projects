@@ -1,20 +1,14 @@
 """
-CLI для управления секретами в vault.secrets.
+CLI для управления секретами в vault.secrets, кросс-проектными доступами (grant)
+и аппаратной защитой мастер-конфигурации через Windows DPAPI / TPM.
 
-Минимальный набор на этом шаге:
-    set    — положить секрет (project, key, value) в vault.secrets
-    list   — показать ключи проекта (без расшифровки)
-    get    — показать расшифрованное значение (для отладки)
-
-Использование:
-    python -m core.db_connection.vault_cli set \
-        --project traffic_tracker --key PGPASSWORD --generate
-
-    python -m core.db_connection.vault_cli set \
-        --project traffic_tracker --key PGHOST --value localhost
-
-    python -m core.db_connection.vault_cli list --project traffic_tracker
-    python -m core.db_connection.vault_cli get  --project traffic_tracker --key PGPASSWORD
+Команды:
+    set            — положить секрет (project, key, value) в vault.secrets
+    list           — показать ключи и гранты проекта (без расшифровки)
+    get            — показать расшифрованное значение (для отладки)
+    create-project — зарегистрировать проект в vault.projects
+    grant          — выдать доступ к существующему секрету другому проекту
+    protect-dpapi  — зашифровать vault.yaml в vault.yaml.dpapi через Windows DPAPI и удалить оригинал
 """
 
 from __future__ import annotations
@@ -24,26 +18,33 @@ import base64
 import getpass
 import os
 import secrets
+import subprocess
 import sys
-from pathlib import Path
 
 import psycopg
-import yaml
 
 from .vault_crypto import decrypt, encrypt, make_aad
-
-VAULT_YAML = Path.home() / "Projects/secure_folder/vault.yaml"
+from .vault_loader import (
+    VAULT_YAML,
+    VAULT_YAML_DPAPI,
+    clear_cache,
+    load_vault_config,
+)
 
 
 # ---------- bootstrap ----------
 
 def load_vault_yaml() -> dict:
-    if not VAULT_YAML.exists():
-        sys.exit(f"vault.yaml not found: {VAULT_YAML}")
-    st = VAULT_YAML.stat()
+    active_file = VAULT_YAML_DPAPI if VAULT_YAML_DPAPI.exists() else VAULT_YAML
+    if not active_file.exists():
+        sys.exit(f"vault config not found: {active_file}")
+    st = active_file.stat()
     if (st.st_mode & 0o777) != 0o600:
-        sys.exit(f"{VAULT_YAML} has mode {oct(st.st_mode & 0o777)}, expected 0600")
-    return yaml.safe_load(VAULT_YAML.read_text())
+        sys.exit(f"{active_file} has mode {oct(st.st_mode & 0o777)}, expected 0600")
+    cfg = load_vault_config()
+    if not cfg:
+        sys.exit(f"failed to load vault config from {active_file}")
+    return cfg
 
 
 def get_active_key(vault: dict) -> tuple[int, bytes]:
@@ -60,10 +61,10 @@ def connect_meta(vault: dict, admin: bool = False) -> psycopg.Connection:
     if admin:
         m = vault.get("meta_admin_db")
         if not m:
-            sys.exit("meta_admin_db not found in vault.yaml — required for write operations")
+            sys.exit("meta_admin_db not found in vault config — required for write operations")
     else:
         m = vault["meta_db"]
-        
+
     return psycopg.connect(
         host=m["host"], port=m["port"], dbname=m["dbname"],
         user=m["user"], password=m["password"],
@@ -109,6 +110,7 @@ def cmd_set(args) -> int:
         """, (args.project, args.key, f"{os.getenv('USER', 'unknown')}:{os.uname().nodename}"))
         conn.commit()
 
+    clear_cache()
     print(f"set {args.project}.{args.key} (key_version={version})")
     return 0
 
@@ -117,18 +119,25 @@ def cmd_list(args) -> int:
     vault = load_vault_yaml()
     with connect_meta(vault) as conn, conn.cursor() as cur:
         cur.execute("""
-            SELECT project, key, key_version, updated_at
+            SELECT project, key, key_version::text AS info, updated_at
               FROM vault.secrets
              WHERE (%s::text IS NULL OR project = %s)
+            UNION ALL
+            SELECT grantee_project AS project,
+                   secret_key AS key,
+                   '-> ' || source_project || '.' || source_key AS info,
+                   created_at AS updated_at
+              FROM vault.secret_grants
+             WHERE (%s::text IS NULL OR grantee_project = %s)
              ORDER BY project, key
-        """, (args.project, args.project))
+        """, (args.project, args.project, args.project, args.project))
         rows = cur.fetchall()
     if not rows:
         print("(no secrets)")
         return 0
-    print(f"{'project':<25} {'key':<18} {'ver':>3}  updated_at")
-    for project, key, ver, ts in rows:
-        print(f"{project:<25} {key:<18} {ver:>3}  {ts.isoformat()}")
+    print(f"{'project':<25} {'key':<18} {'ver / grant':<28} updated_at")
+    for project, key, info, ts in rows:
+        print(f"{project:<25} {key:<18} {info:<28} {ts.isoformat()}")
     return 0
 
 
@@ -148,7 +157,7 @@ def cmd_get(args) -> int:
     keys = vault["master_key"]["keys"]
     b64 = keys.get(version) or keys.get(str(version))
     if b64 is None:
-        sys.exit(f"key_version={version} missing in vault.yaml")
+        sys.exit(f"key_version={version} missing in vault config")
     master_key = base64.b64decode(b64)
 
     aad = make_aad(args.project, args.key, version)
@@ -156,15 +165,15 @@ def cmd_get(args) -> int:
     print(value)
     return 0
 
+
 def cmd_create_project(args) -> int:
     vault = load_vault_yaml()
     with connect_meta(vault, admin=True) as conn, conn.cursor() as cur:
-        # Проверяем, есть ли проект
         cur.execute("SELECT 1 FROM vault.projects WHERE project = %s", (args.project,))
         if cur.fetchone():
             print(f"project {args.project!r} already exists — skip")
             return 0
-            
+
         cur.execute("""
             INSERT INTO vault.projects (project, db_name, is_active)
             VALUES (%s, %s, true)
@@ -175,6 +184,80 @@ def cmd_create_project(args) -> int:
         """, (args.project, f"{os.getenv('USER', 'unknown')}:{os.uname().nodename}"))
         conn.commit()
     print(f"created project {args.project!r} (db: {args.db_name or args.project})")
+    return 0
+
+
+def cmd_grant(args) -> int:
+    vault = load_vault_yaml()
+    source_key = args.source_key or args.key
+    actor = f"{os.getenv('USER', 'unknown')}:{os.uname().nodename}"
+
+    with connect_meta(vault, admin=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM vault.secrets WHERE project = %s AND key = %s",
+            (args.source_project, source_key),
+        )
+        if not cur.fetchone():
+            sys.exit(f"source secret not found: {args.source_project}.{source_key}")
+
+        cur.execute("""
+            INSERT INTO vault.secret_grants
+                (grantee_project, secret_key, source_project, source_key)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (grantee_project, secret_key) DO UPDATE
+               SET source_project = EXCLUDED.source_project,
+                   source_key     = EXCLUDED.source_key,
+                   created_at     = now()
+        """, (args.to_project, args.key, args.source_project, source_key))
+
+        cur.execute("""
+            INSERT INTO vault.audit_log
+                (project, key, action, actor, success)
+            VALUES (%s, %s, %s, %s, true)
+        """, (args.to_project, args.key, f"grant:{args.source_project}.{source_key}", actor))
+        conn.commit()
+
+    clear_cache()
+    print(f"granted {args.to_project}.{args.key} -> {args.source_project}.{source_key}")
+    return 0
+
+
+def cmd_protect_dpapi(args) -> int:
+    if not VAULT_YAML.exists():
+        sys.exit(f"plain file not found: {VAULT_YAML}")
+
+    b64_plain = base64.b64encode(VAULT_YAML.read_bytes()).decode("ascii")
+    ps_script = (
+        "Add-Type -AssemblyName System.Security; "
+        "$b64 = [Console]::In.ReadToEnd().Trim(); "
+        "$raw = [Convert]::FromBase64String($b64); "
+        "$enc = [System.Security.Cryptography.ProtectedData]::Protect("
+        "$raw, $null, [System.Security.Cryptography.DataProtectionScope]::CurrentUser); "
+        "[Console]::Out.Write([Convert]::ToBase64String($enc))"
+    )
+    res = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ps_script],
+        input=b64_plain,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    cipher_bytes = base64.b64decode(res.stdout.strip())
+
+    fd = os.open(VAULT_YAML_DPAPI, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, cipher_bytes)
+    finally:
+        os.close(fd)
+    os.chmod(VAULT_YAML_DPAPI, 0o600)
+
+    # Проверяем, что расшифровка через Windows DPAPI / TPM работает, перед удалением оригинала
+    clear_cache()
+    test_cfg = load_vault_config()
+    assert "master_key" in test_cfg, "DPAPI verification failed"
+
+    VAULT_YAML.unlink()
+    print(f"Vault protected via Windows DPAPI/TPM -> {VAULT_YAML_DPAPI} (plain vault.yaml removed)")
     return 0
 
 
@@ -200,11 +283,21 @@ def main(argv: list[str] | None = None) -> int:
     p_get.add_argument("--project", required=True)
     p_get.add_argument("--key", required=True)
     p_get.set_defaults(func=cmd_get)
-  
+
     p_create = sub.add_parser("create-project")
     p_create.add_argument("--project", required=True)
     p_create.add_argument("--db-name", default=None, help="имя БД (по умолчанию = project)")
     p_create.set_defaults(func=cmd_create_project)
+
+    p_grant = sub.add_parser("grant")
+    p_grant.add_argument("--to", dest="to_project", required=True, help="кому выдать доступ")
+    p_grant.add_argument("--from", dest="source_project", required=True, help="откуда взять секрет")
+    p_grant.add_argument("--key", required=True, help="имя ключа у получателя")
+    p_grant.add_argument("--source-key", default=None, help="имя ключа в источнике (если отличается)")
+    p_grant.set_defaults(func=cmd_grant)
+
+    p_dpapi = sub.add_parser("protect-dpapi")
+    p_dpapi.set_defaults(func=cmd_protect_dpapi)
 
     args = ap.parse_args(argv)
     return args.func(args)
