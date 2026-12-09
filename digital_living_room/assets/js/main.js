@@ -13,21 +13,6 @@ function applyTimestamps() {
     });
 }
 
-document.addEventListener("DOMContentLoaded", async () => {
-    const slot = document.getElementById("disposal-slot");
-    if (slot) {
-        try {
-            const resp = await fetch("partials/disposal-table.html");
-            if (resp.ok) {
-                slot.innerHTML = await resp.text();
-                applyTimestamps();
-            }
-        } catch (e) {
-            console.error("Failed to load disposal-table partial:", e);
-        }
-    }
-});
-
 // Strict date parser (DD.MM.YYYY HH:MM:SS) from updated_at field
 function parseOSDate(raw) {
     if (!raw) return null;
@@ -177,6 +162,95 @@ async function loadGitHubBuild() {
     } catch (e) {
         console.warn('Failed to fetch GitHub build metadata:', e);
     }
+}
+
+
+// Render Material & Resource Accounting (Disposal Summary)
+function renderDisposalSummary(recycling) {
+    const slot = document.getElementById('disposal-slot');
+    if (!slot || !recycling) return;
+
+    const periodBadge = slot.querySelector('.badge-period');
+    if (periodBadge && recycling.period) {
+        periodBadge.textContent = recycling.period;
+    }
+
+    const records = Array.isArray(recycling.disposition_records) ? recycling.disposition_records : [];
+    const byResource = {};
+    const byPoint = {};
+
+    records.forEach(rec => {
+        const qty = Number(rec.quantity) || 0;
+        const unit = rec.unit || 'kg';
+
+        const resName = rec.resource_name || 'Unknown';
+        if (!byResource[resName]) byResource[resName] = { mass: 0, count: 0, unit };
+        byResource[resName].mass += qty;
+        byResource[resName].count += 1;
+
+        const ptName = rec.disposal_point_name || 'Не указан';
+        if (!byPoint[ptName]) byPoint[ptName] = { mass: 0, count: 0, unit };
+        byPoint[ptName].mass += qty;
+        byPoint[ptName].count += 1;
+    });
+
+    const sortEntries = (map) => Object.entries(map).sort((a, b) => b[1].mass - a[1].mass);
+    const formatUnits = (n) => `${n} ${n === 1 ? 'unit' : 'units'}`;
+
+    const resSorted = sortEntries(byResource);
+    const ptSorted = sortEntries(byPoint);
+
+    const resTbody = document.getElementById('by-resource');
+    if (resTbody) {
+        if (resSorted.length === 0) {
+            resTbody.innerHTML = '<tr><td colspan="3" style="opacity: 0.6;">No records for this period</td></tr>';
+        } else {
+            resTbody.innerHTML = resSorted.map(([name, stats], idx) => `
+                <tr>
+                    <td>${name}</td>
+                    <td${idx === 0 ? ' class="text-teal-dark"' : ''}>${stats.mass.toFixed(3)} ${stats.unit}</td>
+                    <td>${formatUnits(stats.count)}</td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    const ptTbody = document.getElementById('by-point');
+    if (ptTbody) {
+        if (ptSorted.length === 0) {
+            ptTbody.innerHTML = '<tr><td colspan="3" style="opacity: 0.6;">No records for this period</td></tr>';
+        } else {
+            ptTbody.innerHTML = ptSorted.map(([name, stats]) => `
+                <tr>
+                    <td>${name}</td>
+                    <td>${stats.mass.toFixed(3)} ${stats.unit}</td>
+                    <td>${formatUnits(stats.count)}</td>
+                </tr>
+            `).join('');
+        }
+    }
+
+    MODAL_REGISTRY['recycling'] = {
+        title: 'Material & Resource Accounting',
+        subtitle: `DISPOSAL SUMMARY · ${recycling.period || ''}`,
+        sections: [
+            {
+                title: 'By Resource',
+                rows: resSorted.map(([name, stats], idx) => ({
+                    label: name,
+                    value: `${stats.mass.toFixed(3)} ${stats.unit} (${formatUnits(stats.count)})`,
+                    highlight: idx === 0
+                }))
+            },
+            {
+                title: 'By Disposal Point',
+                rows: ptSorted.map(([name, stats]) => ({
+                    label: name,
+                    value: `${stats.mass.toFixed(3)} ${stats.unit} (${formatUnits(stats.count)})`
+                }))
+            }
+        ]
+    };
 }
 
 // Load dashboard metrics from JSON
@@ -390,6 +464,11 @@ async function loadDashboardMetrics() {
                 }
             ]);
         }
+        // 7. Recycling / Disposal Summary
+        if (data.recycling) {
+            renderDisposalSummary(data.recycling);
+        }
+
 
         // Initialize global telemetry button in top status banner
         initGlobalModalButton();
@@ -402,9 +481,22 @@ async function loadDashboardMetrics() {
     }
 }
 
-// Run on startup
-loadDashboardMetrics();
-loadGitHubBuild();
+// Run on startup sequentially after partial load
+document.addEventListener("DOMContentLoaded", async () => {
+    const slot = document.getElementById("disposal-slot");
+    if (slot) {
+        try {
+            const resp = await fetch(`partials/disposal-table.html?v=${Date.now()}`);
+            if (resp.ok) {
+                slot.innerHTML = await resp.text();
+            }
+        } catch (e) {
+            console.error("Failed to load disposal-table partial:", e);
+        }
+    }
+    await loadDashboardMetrics();
+    loadGitHubBuild();
+});
 
 // Unregister stale service workers
 if ('serviceWorker' in navigator) {
