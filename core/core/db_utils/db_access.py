@@ -92,7 +92,8 @@ def load_status_cache(conn):
 
 def get_status_id(conn, entity_type, code):
     conn = _validate_connection(conn)
-    cache_key = (entity_type, code)
+    db_id = f"{getattr(conn.info, 'host', '')}:{getattr(conn.info, 'port', '')}/{getattr(conn.info, 'dbname', '')}"
+    cache_key = (db_id, entity_type, code)
     if cache_key in _STATUS_CACHE:
         return _STATUS_CACHE[cache_key]
 
