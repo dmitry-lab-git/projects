@@ -3,7 +3,7 @@
         "transactions": "2216",
         "balance_snapshots": "164",
         "verified_states": "12",
-        "pwa_staging_flow": "358",
+        "pwa_staging_flow": "360",
         "receipts": {
             "total_count": 196,
             "with_blob_count": 191,
@@ -96,6 +96,30 @@
                 "utilized_at": "2026-12-06 00:00:00",
                 "disposal_point_name": "Municipal waste container (MSW)",
                 "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Wellab Supplement Jars",
+                "resource_type": "Glass",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 1.25,
+                "utilized_at": "2026-12-09 00:00:00",
+                "disposal_point_name": "Pharmacy Mega Plus (Kamzina 72/1)",
+                "disposal_point_type": "Pharmacy (Glass recycling)"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Plastic",
+                "resource_type": "Recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.3,
+                "utilized_at": "2026-12-09 00:00:00",
+                "disposal_point_name": "Plastic container",
+                "disposal_point_type": "Plastic collection"
             }
         ]
     },
@@ -104,5 +128,5 @@
         "uvr": "UVR-072",
         "date": "2026-12-08"
     },
-    "updated_at": "08.12.2026 01:33:26"
+    "updated_at": "10.12.2026 14:54:31"
 }
