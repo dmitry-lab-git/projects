@@ -3,10 +3,10 @@
         "transactions": "2216",
         "balance_snapshots": "164",
         "verified_states": "12",
-        "pwa_staging_flow": "360",
+        "pwa_staging_flow": "364",
         "receipts": {
-            "total_count": 196,
-            "with_blob_count": 191,
+            "total_count": 197,
+            "with_blob_count": 192,
             "linked_to_ledger_count": 196,
             "expense_tx_total": 1302,
             "expense_tx_confirmed": 188
@@ -125,8 +125,8 @@
     },
     "version": {
         "ver": "VER-004",
-        "uvr": "UVR-072",
-        "date": "2026-12-08"
+        "uvr": "UVR-075",
+        "date": "2026-12-11"
     },
-    "updated_at": "10.12.2026 20:54:50"
+    "updated_at": "11.12.2026 03:46:04"
 }
