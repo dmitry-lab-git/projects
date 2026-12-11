@@ -128,7 +128,15 @@ def log_request_start(conn, source_uuid, prompt_text, model_name, tokens, target
     return db_execute(conn, "LOG_START", params)
 
 
-def log_request_finish(conn, request_id, response_text, status_key, out_tokens, error_msg=None):
+def log_request_finish(
+    conn,
+    request_id,
+    response_text,
+    status_key,
+    out_tokens,
+    error_msg=None,
+    actual_model=None,
+):
     try:
         status_id = get_status_id(conn, "api_requests", status_key)
 
@@ -140,7 +148,13 @@ def log_request_finish(conn, request_id, response_text, status_key, out_tokens, 
         clean_response = sanitize_utf8(response_text or "")
         clean_error = sanitize_utf8(error_msg) if error_msg is not None else None
 
-        params = (clean_response, status_id, out_tokens, duration, clean_error, request_id)
+        family, version = None, None
+        if actual_model:
+            parts = actual_model.split("-", 1)
+            family = parts[0]
+            version = parts[1] if len(parts) > 1 else "unknown"
+
+        params = (clean_response, status_id, out_tokens, duration, clean_error, family, version, request_id)
         db_execute(conn, "LOG_FINISH", params)
 
         logging.info(f"Лог завершения записан для ID: {request_id}")

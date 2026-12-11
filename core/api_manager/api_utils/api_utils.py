@@ -63,27 +63,34 @@ def countdown_timer(seconds):
             progress.update(task, advance=1)
 
 
-def _get_candidate_models(target_name="technical", preferred_model=None, exclude_models=None):
+def _get_candidate_models(
+    target_name="technical",
+    preferred_model=None,
+    exclude_models=None,
+    strict_profile=True,
+):
     """Формирует упорядоченный список моделей под конкретный target_name."""
     exclude = set(exclude_models or [])
     profile_list = config.TARGET_PROFILES.get(target_name) or config.ALLOWED_MODELS
+    pool = profile_list if strict_profile else config.ALLOWED_MODELS
 
     ordered = []
-    if preferred_model and preferred_model in config.ALLOWED_MODELS and preferred_model not in exclude:
+    if preferred_model and preferred_model in pool and preferred_model not in exclude:
         ordered.append(preferred_model)
 
     for m in profile_list:
         if m in config.ALLOWED_MODELS and m not in ordered and m not in exclude:
             ordered.append(m)
 
-    for m in config.ALLOWED_MODELS:
-        if m not in ordered and m not in exclude:
-            ordered.append(m)
+    if not strict_profile:
+        for m in config.ALLOWED_MODELS:
+            if m not in ordered and m not in exclude:
+                ordered.append(m)
 
     return ordered
 
 
-def check_actual_model(conn, exclude_models=None, input_tokens=0, target_name="technical", preferred_model=None):
+def check_actual_model(conn, exclude_models=None, input_tokens=0, target_name="technical", preferred_model=None, fail_fast=False):
     """
     Выбирает лучшую доступную модель с учётом:
     - профиля задачи (target_name),
@@ -133,6 +140,8 @@ def check_actual_model(conn, exclude_models=None, input_tokens=0, target_name="t
             if used_rpd < max_rpd and used_rpm < max_rpm and (used_tpm + input_tokens) < max_tpm:
                 return model
 
+        if fail_fast:
+            return None
         logging.critical("[СТОП-КРАН] Нет доступных моделей (лимиты исчерпаны или в бане). Пауза 60 сек.")
         countdown_timer(60)
 
@@ -180,49 +189,44 @@ def execute_with_retry(
     request_id,
     input_tokens=0,
     target_name="technical",
+    deadline_sec=30.0,
 ):
-    """
-    Выполняет запрос к Gemini API с автоматическим переключением модели (fallback)
-    при ошибках 503 UNAVAILABLE / 429 RESOURCE_EXHAUSTED и повтором при сетевых сбоях.
-    """
-    if hasattr(config, "PACING_DELAY") and config.PACING_DELAY and config.PACING_DELAY > 0:
+    if getattr(config, "PACING_DELAY", 0) > 0:
         countdown_timer(config.PACING_DELAY)
 
     active_model = model_name
     tried_models = set()
-    max_attempts = max(3, config.DEFAULT_MAX_RETRIES or 3)
+    same_model_retries = 0
+    max_same_model_retries = max(1, config.DEFAULT_MAX_RETRIES or 3)
+    deadline = time.monotonic() + deadline_sec
 
-    for attempt in range(1, max_attempts + 1):
+    while True:
         try:
             response = client.models.generate_content(model=active_model, contents=contents)
-            logging.info(f"Получен ответ от {active_model} (Попытка {attempt})")
+            logging.info(f"Получен ответ от {active_model}")
 
-            current_res_text = response.text if hasattr(response, "text") and response.text else "[]"
+            current_res_text = response.text if getattr(response, "text", None) else "[]"
             out_t = response.usage_metadata.candidates_token_count if hasattr(response, "usage_metadata") else 0
 
             if not current_res_text or current_res_text == "[]":
                 raise ValueError("Критическая ошибка: Модель вернула пустой ответ.")
 
             try:
-                log_request_finish(conn, request_id, current_res_text, "FINISHED", out_t)
-                logging.info(f"✅ [БД] Ответ успешно сохранен для ID: {request_id} (модель: {active_model})")
+                log_request_finish(conn, request_id, current_res_text, "FINISHED", out_t, actual_model=active_model)
+                logging.info(f"✅ [БД] Ответ сохранен для ID: {request_id} (модель: {active_model})")
             except Exception as db_err:
-                logging.critical(
-                    f"❌ [КРИТИЧЕСКАЯ ОШИБКА] Ответ получен, но запись в БД не удалась! "
-                    f"ID: {request_id}. Ошибка: {db_err}"
-                )
+                logging.critical(f"❌ Сбой записи финального статуса для ID: {request_id}: {db_err}")
                 raise SystemExit("Остановка системы из-за сбоя записи финального статуса в БД.") from db_err
 
             return current_res_text
 
+        except SystemExit:
+            raise
         except Exception as e:
-            if isinstance(e, SystemExit):
-                raise e
-
-            logging.error(f"Ошибка на попытке {attempt} ({active_model}): {e}")
+            logging.error(f"Ошибка ({active_model}): {e}")
             should_rotate, ban_sec = _is_model_overloaded_or_exhausted(e)
 
-            if should_rotate and attempt < max_attempts:
+            if should_rotate:
                 tried_models.add(active_model)
                 try:
                     db_execute(conn, "BLOCK_MODEL_QUERY", (active_model, ban_sec))
@@ -230,24 +234,32 @@ def execute_with_retry(
                 except Exception as block_err:
                     logging.warning(f"Не удалось записать блокировку модели {active_model}: {block_err}")
 
-                log_request_retry(conn, request_id, "ERROR_RETRY")
-                next_model = check_actual_model(
-                    conn,
-                    exclude_models=tried_models,
-                    input_tokens=input_tokens,
-                    target_name=target_name,
-                )
-                logging.info(f"🔄 Переключение модели при сбое: {active_model} -> {next_model}")
-                active_model = next_model
-                time.sleep(1)
-                continue
+                if time.monotonic() < deadline:
+                    next_model = check_actual_model(
+                        conn,
+                        exclude_models=tried_models,
+                        input_tokens=input_tokens,
+                        target_name=target_name,
+                        fail_fast=True,
+                    )
+                    if next_model:
+                        log_request_retry(conn, request_id, "ERROR_RETRY")
+                        logging.info(f"🔄 Переключение модели: {active_model} -> {next_model}")
+                        active_model = next_model
+                        same_model_retries = 0
+                        time.sleep(0.5)
+                        continue
 
-            decision = ExceptionHandler.handle(e, attempt, model_name=active_model)
-
-            if decision["action"] == "RETRY" and attempt < max_attempts:
+            decision = ExceptionHandler.handle(e, same_model_retries + 1, model_name=active_model)
+            if (
+                not should_rotate
+                and decision["action"] == "RETRY"
+                and same_model_retries < max_same_model_retries
+                and time.monotonic() < deadline
+            ):
+                same_model_retries += 1
                 log_request_retry(conn, request_id, decision["status_key"])
-                wait_time = decision["delay"] or ((2 ** attempt) + random.uniform(1, 3))
-                logging.info(f"Ожидание {wait_time:.2f} сек перед следующей попыткой...")
+                wait_time = decision["delay"] or ((2 ** same_model_retries) + random.uniform(1, 3))
                 countdown_timer(wait_time)
                 continue
 
@@ -258,12 +270,9 @@ def execute_with_retry(
                 decision["status_key"],
                 0,
                 error_msg=decision["error_msg"],
+                actual_model=active_model,
             )
-            raise e
-
-    log_request_finish(conn, request_id, None, "ERROR_RETRY", 0, error_msg="MAX_RETRIES_EXCEEDED")
-    raise RuntimeError(f"Исчерпаны все {max_attempts} попытки для запроса {request_id}")
-
+            raise
 
 def json_serial(obj):
     if isinstance(obj, Decimal):

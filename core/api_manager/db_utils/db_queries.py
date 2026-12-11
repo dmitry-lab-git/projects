@@ -63,7 +63,9 @@ QUERIES = {
     "LOG_FINISH": """
         UPDATE processing.api_requests_log 
         SET response_text = %s, status_id = %s, output_tokens = %s, 
-            duration_ms = %s, error_message = %s
+            duration_ms = %s, error_message = %s,
+            model_family = COALESCE(%s, model_family),
+            model_version = COALESCE(%s, model_version)
         WHERE id = %s;
     """,
     "LOG_RETRY": """
