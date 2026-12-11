@@ -1,15 +1,15 @@
 {
     "digital": {
-        "transactions": "2216",
-        "balance_snapshots": "164",
-        "verified_states": "12",
-        "pwa_staging_flow": "364",
+        "transactions": "2224",
+        "balance_snapshots": "167",
+        "verified_states": "13",
+        "pwa_staging_flow": "366",
         "receipts": {
-            "total_count": 197,
-            "with_blob_count": 192,
-            "linked_to_ledger_count": 196,
-            "expense_tx_total": 1302,
-            "expense_tx_confirmed": 188
+            "total_count": 200,
+            "with_blob_count": 195,
+            "linked_to_ledger_count": 200,
+            "expense_tx_total": 1306,
+            "expense_tx_confirmed": 192
         }
     },
     "textile": {
@@ -27,7 +27,7 @@
     },
     "gardening": {
         "total_flowers": 18,
-        "flowering_count": 5,
+        "flowering_count": 4,
         "seeds_germinating": 2,
         "free_const_boxes_count": 1,
         "free_seedling_boxes_count": 5,
@@ -120,13 +120,49 @@
                 "utilized_at": "2026-12-09 00:00:00",
                 "disposal_point_name": "Plastic container",
                 "disposal_point_type": "Plastic collection"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Glass",
+                "resource_type": "Recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.85,
+                "utilized_at": "2026-12-11 00:00:00",
+                "disposal_point_name": "Drop-off at Batyr mall",
+                "disposal_point_type": "Glass collection"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Other waste (kitchen)",
+                "resource_type": "Non-recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.2,
+                "utilized_at": "2026-12-11 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Food waste, solid",
+                "resource_type": "Organic",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 1.55,
+                "utilized_at": "2026-12-11 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
             }
         ]
     },
     "version": {
         "ver": "VER-004",
-        "uvr": "UVR-075",
+        "uvr": "UVR-077",
         "date": "2026-12-11"
     },
-    "updated_at": "11.12.2026 03:46:04"
+    "updated_at": "11.12.2026 19:50:10"
 }
