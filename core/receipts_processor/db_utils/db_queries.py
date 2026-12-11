@@ -87,10 +87,10 @@ QUERIES = {
         (
             id, source_file_id, receipt_index_on_file, status_id, created_at, 
             raw_payload, legal_entity_id, amount, currency_id, operation_date, 
-            operation_time, description
+            operation_time, description, document_kind
         )
         VALUES 
-        (%s, %s, %s, %s, CURRENT_TIMESTAMP, %s, %s, %s, %s, %s, %s, %s)
+        (%s, %s, %s, %s, CURRENT_TIMESTAMP, %s, %s, %s, %s, %s, %s, %s, %s)
     """,
     "GET_CURRENCY_BY_CODE": """
         SELECT id FROM dicts.dicts_currencies WHERE currency_id = %s
@@ -112,6 +112,8 @@ QUERIES = {
             pst.contragent_to_id,
             pst.raw_notes,
             r.raw_payload AS receipt_payload,
+            r.document_kind AS receipt_document_kind,
+            r.evidence_level AS receipt_evidence_level,
             r.description AS receipt_description,
             le.legal_name AS receipt_legal_name,
             le.tax_number AS receipt_tax_number,

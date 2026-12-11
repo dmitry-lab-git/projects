@@ -4,6 +4,20 @@ import json
 import uuid
 from core.db_utils.db_access import db_execute, db_fetch_val
 
+ALLOWED_DOCUMENT_KINDS = {
+    "fiscal_receipt",
+    "payment_confirmation",
+    "activity_history",
+    "other",
+}
+
+
+def _normalize_document_kind(value) -> str:
+    if not isinstance(value, str):
+        return "other"
+    cleaned = value.strip().lower()
+    return cleaned if cleaned in ALLOWED_DOCUMENT_KINDS else "other"
+
 class DocumentProcessor:
     @staticmethod
     def validate_document(doc):
@@ -29,8 +43,10 @@ class DocumentProcessor:
     @staticmethod
     def process_and_save(conn, doc, file_uuid, status_receipt, status_legal):
         """Сохранение одного чека в БД."""
-        transaction = doc.get("transaction", {})
-        legal_data = doc.get("legal_entity", {})
+        transaction = doc.get("transaction") or {}
+        legal_data = doc.get("legal_entity") or {}
+        doc_kind = _normalize_document_kind(doc.get("document_kind"))
+        doc["document_kind"] = doc_kind
         
         # 1. Поиск/Создание Юрлица
         bin_iin = legal_data.get("legal_entity_bin_iin")
@@ -48,24 +64,30 @@ class DocumentProcessor:
         currency_code = transaction.get("currency", "KZT")
         currency_uuid = db_fetch_val(conn, "GET_CURRENCY_BY_CODE", (currency_code,))
 
-        # Формируем description с учетом рукописной заметки
+        # Формируем description с учетом позиций (когда нет продавца, как в истории поездок) и заметки
+        items = doc.get("items") or []
+        fallback_item = (items[0].get("name") or "").strip() if items and isinstance(items[0], dict) else None
         handwritten = (doc.get("handwritten_notes") or {}).get("raw_text")
-        description_parts = [p.strip() for p in (legal_name, f"Заметка: {handwritten}" if handwritten else None) if p and p.strip()]
+        description_parts = [
+            p.strip()
+            for p in (legal_name or fallback_item, f"Заметка: {handwritten}" if handwritten else None)
+            if p and p.strip()
+        ]
         receipt_description = " | ".join(description_parts) if description_parts else None
 
-        
         # 3. Вставка чека
         db_execute(conn, "INSERT_RECEIPT", (
-            str(uuid.uuid4()), 
-            file_uuid, 
-            doc.get("document_index", 1), 
+            str(uuid.uuid4()),
+            file_uuid,
+            doc.get("document_index", 1),
             status_receipt,
-            json.dumps(doc, ensure_ascii=False), 
-            legal_uuid, # legal_entity_id
-            transaction.get("total_amount", 0.0), 
-            currency_uuid, 
-            transaction.get("operation_date"), 
-            transaction.get("operation_time"), 
-            legal_name
+            json.dumps(doc, ensure_ascii=False),
+            legal_uuid,  # legal_entity_id
+            transaction.get("total_amount", 0.0),
+            currency_uuid,
+            transaction.get("operation_date"),
+            transaction.get("operation_time"),
+            receipt_description,
+            doc_kind,
         ))
         return True, None

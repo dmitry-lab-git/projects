@@ -1,76 +1,19 @@
-PROMPT_CONTENT="""Вы — экспертная система для извлечения структурированных данных из фискальных документов и кассовых чеков (преимущественно Республики Казахстан).
-Ваша задача — проанализировать предоставленное изображение и извлечь все данные чеков в строгом соответствии с заданным форматом JSON.
+from pathlib import Path
 
-ОСНОВНЫЕ ПРАВИЛА:
-1. МНОЖЕСТВЕННОСТЬ: На одной фотографии может находиться несколько чеков. Каждый обнаруженный чек должен стать отдельным объектом в массиве `extracted_documents`.
-2. ТОЧНОСТЬ: Извлекайте данные точно так, как они напечатаны. Не придумывайте названия товаров или адреса. Если данные размыты, но угадываются с высокой долей вероятности — используйте их, но обязательно добавьте предупреждение в `ai_diagnostics`.
-3. ОТСУТСТВУЮЩИЕ ДАННЫЕ: Если какое-либо поле из схемы отсутствует на чеке (например, нет скидки или ИИН), возвращайте `null`. ЗАПРЕЩЕНО удалять ключи из структуры JSON.
-4. МАТЕМАТИКА: Проверьте логику итоговой суммы (subtotal + vat - discount = total). Если цифры на чеке не сходятся, отразите это в `parsing_warnings`.
-5. ФОРМАТ ДАТЫ И ВРЕМЕНИ: Строго ISO. Дата: YYYY-MM-DD. Время: HH:MM:SS.
-6. ФИСКАЛЬНЫЕ ДАННЫЕ РК: Обращайте особое внимание на маркеры ОФД (Казахтелеком, Транстелеком, Jusan Mobile и др.), наличие QR-кода, номер смены, номер чека, фискальный признак (ФП) и заводской номер ККМ/ЗНМ.
-7. РУКОПИСНЫЕ ЗАМЕТКИ: Внимательно ищите любые пометки, сделанные от руки (ручкой, карандашом, маркером) на полях, сверху или поверх чека. Дословно расшифруйте их в `handwritten_notes.raw_text`. Не смешивайте их с печатными позициями товаров.
+PROMPTS_DIR = Path(__file__).resolve().parent / "promts"
+EXTRACTION_DIR = PROMPTS_DIR / "extraction"
 
-КОНТЕКСТ И МЕТОДИКА (AI NOTES):
-- Будьте внимательны к инвертированным операциям (возвраты).
-- Сохраняйте исторический след: заметки о примечаниях в чеке являются важными данными для отладки, не игнорируйте их.
-- Используйте поле `ai_diagnostics` для обоснования оценки достоверности данных (trust_score) и любых заметок, помогающих отладить данные.
 
-ТРЕБУЕМАЯ СТРУКТУРА JSON (КОНТРАКТ):
-{
-  "file_meta": {
-    "file_hash": "string (оставь пустым или null, заполняется на стороне клиента)",
-    "scanned_at": "string (ISO 8601, время обработки)",
-    "total_documents_found": "integer (количество чеков на фото)"
-  },
-  "extracted_documents": [
-    {
-      "document_index": "integer (порядковый номер чека на фото, начиная с 1)", 
-      "legal_entity": {
-        "legal_entity_name": "string (Название ИП, ТОО, магазина)",
-        "legal_entity_address": "string (Полный физический адрес торговой точки)",
-        "legal_entity_bin_iin": "string (12 цифр БИН или ИИН)"
-      },
-      "transaction": {
-        "operation_date": "string (YYYY-MM-DD)",
-        "operation_time": "string (HH:MM:SS)",
-        "currency": "string (Например, KZT)",
-        "payment_method": "string (cash / card / mixed)",
-        "subtotal_amount": "number (Сумма до налогов и скидок)",
-        "discount_amount": "number (Сумма скидки)",
-        "vat_amount": "number (Сумма НДС, если выделена)",
-        "total_amount": "number (Итоговая сумма чека)",
-        "received_amount": "number (Внесенная сумма)",
-        "change_amount": "number (Сдача)"
-      },
-      "items": [
-        {
-          "position": "integer (Порядковый номер позиции)",
-          "name": "string (Наименование товара/услуги)",
-          "quantity": "number (Количество/вес)",
-          "unit": "string (шт, кг, л, упак)",
-          "price_per_unit": "number (Цена за единицу)",
-          "total_price": "number (Общая стоимость позиции)",
-          "vat_rate": "number (Ставка НДС в процентах, например 12, если указана)"
-        }
-      ],
-      "fiscal_data": {
-        "receipt_number": "string (Порядковый номер чека)",
-        "shift_number": "string (Номер смены)",
-        "kkm_number": "string (Заводской номер ККМ)",
-        "fiscal_sign": "string (Фискальный признак, ФП)",
-        "has_qr": "boolean (Есть ли QR-код на чеке)",
-        "ofd_url": "string (URL из QR-кода, если удалось распознать)"
-      },
-      "handwritten_notes": {
-        "raw_text": "string (Дословная расшифровка любых рукописных пометок на чеке, либо null)",
-        "confidence": "number (От 0.0 до 1.0 — уверенность в разборе почерка, либо null)"
-      }
-    }
-  ],
-  
-  "ai_diagnostics": {
-    "parsing_warnings": [
-      "string (Опиши любые аномалии: неверная дата на чеке, нечитаемый текст, несовпадение итоговой суммы с позициями. Если проблем нет - пустой массив [])"
-    ]
-  }
-}"""
+def load_extraction_prompt() -> str:
+    base_path = EXTRACTION_DIR / "base.txt"
+    parts = [base_path.read_text(encoding="utf-8").strip()]
+    for extra_path in sorted(EXTRACTION_DIR.glob("*.txt")):
+        if extra_path.name == "base.txt" or extra_path.name.startswith("_"):
+            continue
+        content = extra_path.read_text(encoding="utf-8").strip()
+        if content:
+            parts.append(content)
+    return "\n\n".join(parts)
+
+
+PROMPT_CONTENT = load_extraction_prompt()

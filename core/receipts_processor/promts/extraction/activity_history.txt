@@ -1,0 +1,7 @@
+КЕЙС: ЭКРАН ИСТОРИИ ТРАНСПОРТНОЙ КАРТЫ (`document_kind = "activity_history"`):
+- Каждая строка поездки = отдельный объект в `extracted_documents` (не объединять в один объект).
+- Если дата указана заголовком над группой строк (`09 December 2026`), протягивай её в `transaction.operation_date` каждой строки группы.
+- Время без секунд записывай как `HH:MM:00`. Время из статус-бара телефона игнорируй.
+- Баланс/остаток на карте (например, `800 ₸`) не включай в `extracted_documents`.
+- `legal_entity` оставляй `{ "legal_entity_name": null, "legal_entity_address": null, "legal_entity_bin_iin": null }`.
+- Номер карты из шапки экрана (например, `7 123 704 32 94`) запиши один раз в `file_meta.payment_account_identifier`. `items[0].name` оставляй чистым (например, `Route №2 (086AN14)`).
