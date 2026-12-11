@@ -78,6 +78,14 @@ class StagingTransaction(SQLModel, table=True):
     )
     operation_time: Optional[time] = Field(sa_column=Column(Time))
     code: Optional[int] = Field(default=None, sa_column=Column(Integer))
+    template_id: Optional[uuid.UUID] = Field(
+        default=None,
+        sa_column=Column(
+            PG_UUID(as_uuid=True),
+            ForeignKey("processing.transaction_templates.id", ondelete="SET NULL"),
+            nullable=True,
+        ),
+    )
 
 class TransactionTemplate(sqlmodel.SQLModel, table=True):
     __tablename__ = "transaction_templates"

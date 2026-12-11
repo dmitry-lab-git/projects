@@ -98,7 +98,30 @@ class TransactionTemplateState(rx.State):
     @rx.event
     def load_templates(self):
         with rx.session() as session:
-            db_templates = session.exec(select(TransactionTemplate)).all()
+            usage_rows = session.exec(text("""
+                SELECT
+                    template_id,
+                    COUNT(*) FILTER (
+                        WHERE created_at >= now() - interval '30 days'
+                    ) AS uses_30d,
+                    COUNT(*) AS uses_total
+                FROM audit.staging_transactions
+                WHERE template_id IS NOT NULL
+                GROUP BY template_id
+            """)).fetchall()
+            usage_by_id = {
+                str(r[0]): (int(r[1] or 0), int(r[2] or 0))
+                for r in usage_rows
+            }
+            db_templates = sorted(
+                session.exec(select(TransactionTemplate)).all(),
+                key=lambda t: (
+                    -usage_by_id.get(str(t.id), (0, 0))[0],
+                    -usage_by_id.get(str(t.id), (0, 0))[1],
+                    -(t.created_at.timestamp() if t.created_at else 0.0),
+                    (t.transaction_name or "").lower(),
+                ),
+            )
             self.templates = [
                 {
                     "id": str(t.id),
@@ -115,7 +138,15 @@ class TransactionTemplateState(rx.State):
                 }
                 for t in db_templates
             ]
-            self.template_options = [(str(t.id), t.transaction_name) for t in db_templates]
+            self.template_options = [
+                (
+                    str(t.id),
+                    f"{t.transaction_name} · {usage_by_id[str(t.id)][1]}"
+                    if usage_by_id.get(str(t.id), (0, 0))[1] > 0
+                    else (t.transaction_name or ""),
+                )
+                for t in db_templates
+            ]
 
             # 1. Направленность (Entity): name | category_name | code - отсортировать по убыванию
             entity_rows = session.exec(text("""
@@ -290,9 +321,16 @@ class TransactionTemplateState(rx.State):
             if not val or not val.strip():
                 return rx.toast.error(f"Поле '{name}' обязательно для заполнения!")
 
+        raw_tpl_id = (self.selected_template_id or "").strip()
+        try:
+            template_uuid = UUID(raw_tpl_id) if raw_tpl_id else None
+        except ValueError:
+            template_uuid = None
+
         with rx.session() as session:
             new_staging = StagingTransaction(
                 source_extraction_id=UUID("5d345cf0-a116-4f4d-a31e-84125f556212"),
+                template_id=template_uuid,
                 transaction_name=self.transaction_name,
                 amount=valid_amount,
                 entity_id=UUID(self.entity_id),
@@ -311,5 +349,6 @@ class TransactionTemplateState(rx.State):
             )
             session.add(new_staging)
             session.commit()
-            
+
+        self.selected_template_id = ""
         return rx.toast.success("Успешно записано в staging!")
