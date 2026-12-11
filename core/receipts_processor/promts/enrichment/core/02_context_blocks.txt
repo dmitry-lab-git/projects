@@ -1,0 +1,5 @@
+СПРАВОЧНИКИ СИСТЕМЫ:
+{dictionaries_json}
+
+ДАННЫЕ ОПЕРАЦИИ И ДОКУМЕНТА:
+{receipt_context_json}

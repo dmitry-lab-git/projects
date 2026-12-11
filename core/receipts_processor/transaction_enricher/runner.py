@@ -15,7 +15,8 @@ from receipts_processor.transaction_enricher.context import (
 )
 
 MAX_ENRICH_ITERATIONS = 200
-ENRICHMENT_PROMPT_PATH = Path(__file__).resolve().parent.parent / "promts" / "enrichment" / "base.txt"
+ENRICHMENT_DIR = Path(__file__).resolve().parent.parent / "promts" / "enrichment"
+ENRICHMENT_PROMPT_PATH = ENRICHMENT_DIR / "base.txt"
 
 REQUIRED_STAGING_FIELDS = [
     "entity_id",
@@ -31,8 +32,39 @@ REQUIRED_STAGING_FIELDS = [
 ]
 
 
+def _format_statement_cases(cases_path: Path) -> str:
+    if not cases_path.exists():
+        return ""
+    data = json.loads(cases_path.read_text(encoding="utf-8"))
+    blocks: list[str] = []
+    for case in data.get("cases", []):
+        if not case.get("enabled", True):
+            continue
+        idents = ", ".join(case.get("match", {}).get("account_identifiers", []))
+        rules = "\n".join(f"- {rule}" for rule in case.get("prompt_rules", []))
+        header = f"КЕЙС ВЫПИСКИ `{case['id']}`" + (f" (идентификаторы: {idents})" if idents else "")
+        blocks.append(f"{header}:\n{rules}")
+    return "\n\n".join(blocks)
+
+
 def load_enrichment_prompt_template() -> str:
-    return ENRICHMENT_PROMPT_PATH.read_text(encoding="utf-8")
+    core_dir = ENRICHMENT_DIR / "core"
+    if not core_dir.exists():
+        return ENRICHMENT_PROMPT_PATH.read_text(encoding="utf-8")
+
+    parts = [
+        (core_dir / "01_role_and_guardrails.txt").read_text(encoding="utf-8").strip(),
+        (ENRICHMENT_DIR / "profiles" / "receipt.txt").read_text(encoding="utf-8").strip(),
+        (ENRICHMENT_DIR / "profiles" / "statement.txt").read_text(encoding="utf-8").strip(),
+    ]
+    cases_text = _format_statement_cases(ENRICHMENT_DIR / "statement_cases.json")
+    if cases_text:
+        parts.append(cases_text)
+    parts.extend([
+        (core_dir / "02_context_blocks.txt").read_text(encoding="utf-8").strip(),
+        (core_dir / "03_output_schema.txt").read_text(encoding="utf-8").strip(),
+    ])
+    return "\n\n".join(parts)
 
 
 def _parse_llm_json(raw_text: str | None) -> dict[str, Any] | None:
@@ -130,9 +162,10 @@ def run_enrichment_pipeline(client, conn) -> None:
 
         matched_account_id = match_account_by_identifier(row.get("receipt_payload"), dicts_context["accounts"])
         receipt_context = _build_receipt_context(row, pre_staging_id, matched_account_id, dicts_context["templates"])
-        prompt = prompt_template.format(
-            dictionaries_json=dictionaries_json,
-            receipt_context_json=json.dumps(receipt_context, ensure_ascii=False, default=str),
+        prompt = (
+            prompt_template
+            .replace("{dictionaries_json}", dictionaries_json)
+            .replace("{receipt_context_json}", json.dumps(receipt_context, ensure_ascii=False, default=str))
         )
 
         try:

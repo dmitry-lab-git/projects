@@ -1,0 +1,26 @@
+СХЕМА ОТВЕТА (ВАЛИДНЫЙ JSON БЕЗ MARKDOWN-ОБЁРТКИ):
+{
+  "resolved_fields": {
+    "transaction_name": "string (<= 250 символов, без префикса 'Чек —')",
+    "entity_id": "uuid | null",
+    "category_id": "uuid | null",
+    "responsible_id": "uuid | null",
+    "contragent_from_id": "uuid | null",
+    "contragent_to_id": "uuid | null",
+    "account_id": "uuid | null",
+    "type_id": "uuid | null",
+    "amount": "number | null (< 0 для возврата)",
+    "operation_date": "string YYYY-MM-DD | null",
+    "operation_time": "string HH:MM:SS | null"
+  },
+  "ai_suggestions": {
+    "entity_id": [{"id": "uuid", "code": "string", "name": "string", "confidence": 0.0, "reason": "string"}],
+    "category_id": [{"id": "uuid", "code": "string", "name": "string", "confidence": 0.0, "reason": "string"}],
+    "responsible_id": [{"id": "uuid", "code": "string", "name": "string", "confidence": 0.0, "reason": "string"}],
+    "contragent_from_id": [{"id": "uuid", "code": "string", "name": "string", "confidence": 0.0, "reason": "string"}],
+    "contragent_to_id": [{"id": "uuid", "code": "string", "name": "string", "confidence": 0.0, "reason": "string"}],
+    "account_id": [{"id": "uuid", "code": "string", "name": "string", "confidence": 0.0, "reason": "string"}],
+    "type_id": [{"id": "uuid", "code": "string", "name": "string", "confidence": 0.0, "reason": "string"}]
+  },
+  "extracted_notes_summary": "string (Подтверждённые факты документа/примечания и перечень недостающих оснований)"
+}
