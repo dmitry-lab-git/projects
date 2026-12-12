@@ -126,6 +126,7 @@ QUERIES = {
             SELECT id FROM dicts.dict_statuses 
             WHERE code = 'IMPORTED' AND entity_type = 'TRANSACTION'
         )
+        AND COALESCE(pst.source_type, '') != 'ledger_mobile'
         ORDER BY pst.created_at ASC, pst.id ASC
         LIMIT 1
     """,
@@ -196,5 +197,4 @@ QUERIES = {
         WHERE id = %s
         RETURNING id
     """
-
 }
