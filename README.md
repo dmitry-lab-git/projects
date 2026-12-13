@@ -1,10 +1,10 @@
 <!-- LEDGER_METRICS_START -->
-## 📊 Ledger SystemMetrics (auto-updated: 12.12.2026 00:00:00)
+## 📊 Ledger SystemMetrics (auto-updated: 14.12.2026 00:00:00)
 
 | Metric | Value | Description |
 |--------|-------|-------------|
 | **Current transaction count** | **2224** | `public.transactions` |
-| **Account reconciliation statements** | **167** | `public.acc_balance_snapshot_register` |
+| **Account reconciliation statements** | **169** | `public.acc_balance_snapshot_register` |
 | **Verified states** | **13** | `reports.system_verification_log` since 13.10.2026 |
 | **PWA Staging stream** | **366** | `audit.staging_transactions` |
 
