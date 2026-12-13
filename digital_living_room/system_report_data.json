@@ -1,7 +1,7 @@
 {
     "digital": {
         "transactions": "2224",
-        "balance_snapshots": "167",
+        "balance_snapshots": "168",
         "verified_states": "13",
         "pwa_staging_flow": "366",
         "receipts": {
@@ -164,5 +164,5 @@
         "uvr": "UVR-080",
         "date": "2026-12-13"
     },
-    "updated_at": "13.12.2026 14:47:42"
+    "updated_at": "13.12.2026 20:48:04"
 }
