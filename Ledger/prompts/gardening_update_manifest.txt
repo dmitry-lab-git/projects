@@ -1,0 +1,53 @@
+DATA CONSTRAINTS & TABLE STRUCTURE:
+
+TARGET TABLES:
+1. gardening.events_register
+    - code: int4 GENERATED ALWAYS AS IDENTITY PRIMARY KEY. DO NOT provide manually.
+    - event_id: uuid DEFAULT uuid_generate_v4() UNIQUE. DO NOT provide manually.
+    - object_id: varchar(50) NOT NULL - Plant ID as FLW-XXX (e.g. FLW-016).
+    - event_with_object: varchar(50) NOT NULL - MUST be exact string 'Flower' (case-sensitive; gardening.garden_state_report filters on 'Flower').
+    - event_type: varchar(50) NOT NULL - FK to gardening.event_type(event_type). Allowed codes:
+      PLANTING, WATERING, SPRAYING, FERTILIZING, TRANSPLANTING, PRUNING, ROTATING,
+      OBESRVED_GROWTH, OBESRVED_DISEASE, OBESRVED_ROOTS, OBESRVED_FLOWERING,
+      MOLD_DETECTED, PEST_DETECTED, ROOT_ROT_DETECTED, DRYING_DETECTED,
+      MOLD_REMOVED, PEST_TREATED, RECOVERED, CREATED, ARCHIVED, RESTORED, DELETED, DISPOSAL.
+      Keep exact spelling OBESRVED_* (DB FK constraint).
+    - event_time: date NOT NULL - Format YYYY-MM-DD, actual observation or action date.
+    - created_at: timestamptz DEFAULT now(). DO NOT provide manually.
+    - meta: jsonb NULL - Required keys for state continuity:
+      - lifecycle_stage: 'Seed' | 'Vegetative' | 'Flowering' | 'Unknown' | 'END' (no fallback in report; omitting resets stage to 'Unknown').
+      - box_id: 'FLB-XXX' (must match gardening.box_register.box_id).
+      - note: concise impersonal lab-log observation in Russian.
+
+2. gardening.flower_register
+    - code: int4 PRIMARY KEY NOT NULL - NOT identity/serial; MUST be provided manually (next free integer, e.g. (SELECT COALESCE(MAX(code), 0) + 1 FROM gardening.flower_register) or explicit sequential int4).
+    - flower_id: varchar(50) UNIQUE NOT NULL - Plant ID as FLW-XXX (next free number).
+    - flower_name_ru: varchar(255) NOT NULL - Common name in Russian.
+    - flower_name_en: varchar(255) NULL - Botanical taxon in Latin/English.
+
+3. gardening.box_register
+    - box_id: varchar(50) PRIMARY KEY NOT NULL - Container ID as FLB-XXX.
+    - box_name: varchar(255) NULL - Container description.
+    - box_type: varchar(50) NULL - Container category/type.
+
+RULES FOR DATA PARSING:
+1. Auto-generation: Never include events_register.code, event_id, or created_at. Always include flower_register.code (no identity/default in DDL).
+2. One row per plant: Expand group observations into individual rows per FLW-XXX. Never invent FLW-XXX or FLB-XXX if ambiguous.
+3. Impersonal tone: Write meta.note strictly as a neutral lab log without first-person pronouns.
+4. Report compatibility: Always use event_with_object = 'Flower' and carry forward lifecycle_stage and box_id in meta.
+5. Past actions without exact date: Do not fabricate event_time. Record current state on revision date and store approximate timing in meta (e.g. "pruned": true, "pruned_approx": "~2 weeks ago").
+6. Decommissioning: Set event_type = 'DISPOSAL' and lifecycle_stage = 'END' so garden_state_report marks current_state = 'INACTIVE'.
+7. New container onboarding: Insert into gardening.box_register before referencing a new box_id in meta.box_id.
+8. New plant onboarding: Insert into gardening.flower_register first (with explicit code), then insert initial CREATED (or PLANTING) event into gardening.events_register with lifecycle_stage and box_id.
+9. Same-day ordering: Avoid multiple events for the same FLW-XXX on the same event_time unless order does not affect lifecycle_stage or box_id.
+
+OUTPUT FORMAT:
+Return ONLY clean SQL-code block (INSERT).
+- Events: INSERT INTO gardening.events_register (object_id, event_with_object, event_type, event_time, meta) VALUES ...
+- New plants: INSERT INTO gardening.flower_register (code, flower_id, flower_name_ru, flower_name_en) VALUES ...
+- New containers: INSERT INTO gardening.box_register (box_id, box_name, box_type) VALUES ...
+No greetings, no markdown comments outside code.
+
+Example of correct INSERT:
+INSERT INTO gardening.events_register (object_id, event_with_object, event_type, event_time, meta) VALUES
+('FLW-016', 'Flower', 'OBESRVED_FLOWERING', DATE '2026-12-11', '{"lifecycle_stage": "Flowering", "box_id": "FLB-041", "note": "Цветение сохраняется."}'::jsonb);
