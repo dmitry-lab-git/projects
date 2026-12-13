@@ -166,3 +166,11 @@ When writing, refactoring, or debugging code across any repository under `~/Proj
    - When an existing PostgreSQL user needs access to an additional database, create a `<user>_<dbname>` profile with `PGHOST`, `PGPORT`, `PGDATABASE`, and use `vault_cli grant` to link `PGUSER` and `PGPASSWORD` from the user's primary profile.
 7. **Respect Profile-to-Database 1:1 Mapping:** Each Vault profile maps to a single `PGDATABASE`. If a script queries both `ledger` and `household`, open two separate context managers (`with get_cursor("cto") as cur_ledger:` and `with get_cursor("cto_household") as cur_house:`).
 8. **Transaction & Pool Lifecycle Safety:** When passing a pooled connection from `get_conn(profile)` into long-running loops (such as CLI chats or batch workers), always call `conn.rollback()` inside `except` blocks before continuing the loop to prevent `InFailedSqlTransaction` errors. Do not manually close shared module pools unless shutting down; `connection.py` handles clean shutdown automatically via `atexit.register(close_all_pools)`.
+
+### Onboarding Pitfalls
+
+- **Activate `~/Projects/core/venv` first:** Ubuntu does not ship `python` by default; activate `venv` (no leading dot) before running `vault_cli` or verification snippets.
+- **Verify database, schema, and tables before `GRANT`:** Check `\dn` and `\dt <schema>.*` in `<target_db>` first. A multi-table `GRANT` fails atomically if even one table does not exist yet; re-grant sequences (`ALL SEQUENCES`) or set `ALTER DEFAULT PRIVILEGES` when new tables are added later.
+- **Never paste `psql` and `vault_cli` in one block:** Interactive `psql` password prompts consume pasted lines below them. Run `psql` first, wait for the shell prompt, keep `DB_PASS` in the same shell, then run `vault_cli`.
+- **Chain `vault_cli` commands with `&&`:** Stops on the first error instead of unsetting `DB_PASS` after a failed write. If the project already exists, rerun starting from `PGHOST`.
+- **Separate `ValueError: Missing PGPASSWORD` from Vault/DPAPI errors:** If this error appears without a DPAPI or DB traceback, decryption worked and the key is missing. Confirm with `vault_cli list --project <vault_profile>`: `(no secrets)` means writes never ran; keys present there but `[]` from `get_secrets_for_project()` points to `vault_reader` permissions or AAD/decryption.
