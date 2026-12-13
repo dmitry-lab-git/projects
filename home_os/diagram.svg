@@ -1,0 +1,305 @@
+<svg class="light" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 955.95 900.5" width="955.95" height="900.5" id="m8aba20__root" data-diagram-type="ascii">
+  <style data-mercat-style="universal">.mercat text{font-family:'Google Sans',Roboto,Arial,sans-serif;fill:var(--m-text);dominant-baseline:central}.mercat .m-node .m-shape{fill:var(--m-node-fill);stroke:var(--m-node-stroke);stroke-width:1.5px}.mercat .m-edge .m-path{fill:none;stroke:var(--m-line);stroke-width:1.5px}.mercat .m-note .m-shape{fill:var(--m-note-fill);stroke:var(--m-note-stroke);stroke-width:1px}.mercat .m-note .m-label{fill:var(--m-note-text)}.mercat .t-label{font-size:13px;font-weight:500}</style>
+  <style data-mercat-style="theme-light">#m8aba20__root{--m-bg:#ffffff;--m-text:#1f1f1f;--m-line:#545454;--m-node-fill:#f8f9fa;--m-node-stroke:#747775;--m-note-fill:#fef9e7;--m-note-stroke:#f39c12;--m-note-text:#1f1f1f}</style>
+  <style data-mercat-style="theme-dark">#m8aba20__root.dark{--m-bg:#1f1f1f;--m-text:#e3e3e3;--m-line:#bfbfbf;--m-node-fill:#2d2e30;--m-node-stroke:#8e918f;--m-note-fill:#69550d;--m-note-stroke:#f39c12;--m-note-text:#e3e3e3}</style>
+  <style data-mercat-style="type">#m8aba20__root .rect-pill,#m8aba20__root .stadium-pill{fill:var(--m-bg);stroke:var(--m-node-stroke);stroke-width:1.5px}#m8aba20__root .hex-pill{fill:var(--m-bg);stroke:var(--m-node-stroke);stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round}#m8aba20__root .label-text{fill:var(--m-text);font-size:13px;font-weight:500;white-space:pre}#m8aba20__root .arrow-line,#m8aba20__root .bus-line{fill:none;stroke:var(--m-line);stroke-width:1.5px;stroke-linecap:round;stroke-linejoin:round}#m8aba20__root .annotation-text{fill:var(--m-text);font-size:12px;font-weight:500;white-space:pre}</style>
+  <style data-mercat-style="diagram">#m8aba20__root text{font-family:Google Sans Mono, Roboto Mono, monospace}</style>
+  <g class="mercat mercat-ascii">
+    <defs>
+      <marker id="m8aba20__mk-arrow" refX="9.45" refY="3.4" markerWidth="10.8" markerHeight="6.8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <path d="M 0 0 L 10.8 3.4 L 0 6.8 Z" class="m-marker" fill="var(--m-line)" stroke="none"/>
+      </marker>
+    </defs>
+    <g class="m-node shape inner" id="m8aba20__node__n0" data-role="step">
+      <rect x="21.25" y="95.5" width="225.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="134" y="105.5" class="m-label t-label label-text" text-anchor="middle">Ledger Android (SM-J710F)</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n1" data-role="decision">
+      <polygon points="206.65,127.5 215.65,117.5 264.85,117.5 273.85,127.5 264.85,137.5 215.65,137.5" class="m-shape hex-pill"/>
+      <text x="240.25" y="127.5" class="m-label t-label label-text" text-anchor="middle">uuid</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n2" data-role="decision">
+      <polygon points="232.15,149.5 241.15,139.5 290.35,139.5 299.35,149.5 290.35,159.5 241.15,159.5" class="m-shape hex-pill"/>
+      <text x="265.75" y="149.5" class="m-label t-label label-text" text-anchor="middle">uuid</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n3" data-role="decision">
+      <polygon points="576.35,193.5 585.35,183.5 728.15,183.5 737.15,193.5 728.15,203.5 585.35,203.5" class="m-shape hex-pill"/>
+      <text x="656.75" y="193.5" class="m-label t-label label-text" text-anchor="middle">drafts|snapshots</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n4" data-role="step">
+      <rect x="21.25" y="205.5" width="149" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="95.75" y="215.5" class="m-label t-label label-text" text-anchor="middle">HomeNode Android</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n5" data-role="step">
+      <rect x="21.25" y="271.5" width="208.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="125.5" y="281.5" class="m-label t-label label-text" text-anchor="middle">home-node-linux (:8090)</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n6" data-role="step">
+      <rect x="343.7" y="293.5" width="90.6" height="20" rx="10" ry="10" class="m-shape stadium-pill"/>
+      <text x="389" y="303.5" class="m-label t-label label-text" text-anchor="middle">триггер</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n7" data-role="step">
+      <rect x="420.9" y="315.5" width="106.2" height="20" rx="10" ry="10" class="m-shape stadium-pill"/>
+      <text x="474" y="325.5" class="m-label t-label label-text" text-anchor="middle">SQL-пульт</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n8" data-role="step">
+      <rect x="21.25" y="447.5" width="268" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="155.25" y="457.5" class="m-label t-label label-text" text-anchor="middle">Google Drive / Локальный сброс</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n9" data-role="step">
+      <rect x="335.75" y="447.5" width="370" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="520.75" y="457.5" class="m-label t-label label-text" text-anchor="middle">Windows Host: C:\Personal\Projects\Ingress</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n10" data-role="step">
+      <rect x="318.75" y="513.5" width="183" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="410.25" y="523.5" class="m-label t-label label-text" text-anchor="middle">core/doc_ingress_hub</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n11" data-role="step">
+      <rect x="539.75" y="623.5" width="208.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="644" y="633.5" class="m-label t-label label-text" text-anchor="middle">core/receipts_processor</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n12" data-role="step">
+      <rect x="650.25" y="645.5" width="166" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="733.25" y="655.5" class="m-label t-label label-text" text-anchor="middle">Downstream Workers</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n13" data-role="step">
+      <rect x="21.25" y="799.5" width="234" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="138.25" y="809.5" class="m-label t-label label-text" text-anchor="middle">audit.staging_transactions</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n14" data-role="step">
+      <rect x="284.75" y="799.5" width="174.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="372" y="809.5" class="m-label t-label label-text" text-anchor="middle">processing.receipts</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n15" data-role="step">
+      <rect x="488.75" y="799.5" width="336" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="656.75" y="809.5" class="m-label t-label label-text" text-anchor="middle">processing.mobile_snapshot_pre_staging</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n16" data-role="step">
+      <rect x="225.25" y="865.5" width="123.5" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="287" y="875.5" class="m-label t-label label-text" text-anchor="middle">public.ledger</text>
+    </g>
+    <g class="m-node shape inner" id="m8aba20__node__n17" data-role="step">
+      <rect x="378.25" y="865.5" width="319" height="20" rx="3" ry="3" class="m-shape rect-pill"/>
+      <text x="537.75" y="875.5" class="m-label t-label label-text" text-anchor="middle">public.acc_balance_snapshot_register</text>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__0" data-role="connector">
+      <line x1="15" y1="15" x2="856.5" y2="15" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__1" data-role="connector">
+      <line x1="15" y1="20" x2="856.5" y2="20" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__2" data-role="connector">
+      <line x1="15" y1="59" x2="856.5" y2="59" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__3" data-role="connector">
+      <line x1="15" y1="64" x2="856.5" y2="64" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n0__a1__0" data-role="connector">
+      <line x1="40.5" y1="127.5" x2="68.9" y2="127.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__a4__0" data-role="connector">
+      <line x1="40.5" y1="149.5" x2="68.9" y2="149.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__a6__a7__0" data-role="connector">
+      <line x1="571.75" y1="149.5" x2="587.4" y2="149.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n4__a10__0" data-role="connector">
+      <line x1="170.25" y1="215.5" x2="204.9" y2="215.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n5__a11__0" data-role="connector">
+      <line x1="40.5" y1="303.5" x2="68.9" y2="303.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n6__pt__0" data-role="connector">
+      <line x1="338" y1="303.5" x2="343.7" y2="303.5" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n6__n7__0" data-role="connector">
+      <line x1="434.3" y1="303.5" x2="451.4" y2="303.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__a13__0" data-role="connector">
+      <line x1="40.5" y1="325.5" x2="68.9" y2="325.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n7__n6__0" data-role="connector">
+      <line x1="414.5" y1="325.5" x2="420.9" y2="325.5" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n7__a14__0" data-role="connector">
+      <line x1="527.1" y1="325.5" x2="544.9" y2="325.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__4" data-role="connector">
+      <line x1="15" y1="367" x2="856.5" y2="367" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__5" data-role="connector">
+      <line x1="15" y1="372" x2="856.5" y2="372" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__6" data-role="connector">
+      <line x1="15" y1="411" x2="856.5" y2="411" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__7" data-role="connector">
+      <line x1="15" y1="416" x2="856.5" y2="416" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n8__n9__0" data-role="connector">
+      <line x1="289.25" y1="457.5" x2="334.4" y2="457.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n10__a17__0" data-role="connector">
+      <line x1="338" y1="545.5" x2="366.4" y2="545.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__a18__0" data-role="connector">
+      <line x1="338" y1="567.5" x2="366.4" y2="567.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__a19__0" data-role="connector">
+      <line x1="338" y1="589.5" x2="366.4" y2="589.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__a19__a20__0" data-role="connector">
+      <line x1="597.25" y1="589.5" x2="612.9" y2="589.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__a21__0" data-role="connector">
+      <line x1="397.5" y1="633.5" x2="425.9" y2="633.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__a21__n11__0" data-role="connector">
+      <line x1="503.75" y1="633.5" x2="538.4" y2="633.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n11__n12__0" data-role="connector">
+      <line x1="748.25" y1="633.5" x2="782.9" y2="633.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__a23__0" data-role="connector">
+      <line x1="397.5" y1="655.5" x2="425.9" y2="655.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n11__n12__1" data-role="connector">
+      <line x1="614.25" y1="655.5" x2="648.9" y2="655.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__a24__0" data-role="connector">
+      <line x1="397.5" y1="677.5" x2="425.9" y2="677.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__a24__a25__0" data-role="connector">
+      <line x1="503.75" y1="677.5" x2="527.9" y2="677.5" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__8" data-role="connector">
+      <line x1="15" y1="719" x2="856.5" y2="719" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__9" data-role="connector">
+      <line x1="15" y1="724" x2="856.5" y2="724" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__10" data-role="connector">
+      <line x1="15" y1="763" x2="856.5" y2="763" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__11" data-role="connector">
+      <line x1="15" y1="768" x2="856.5" y2="768" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n0__pt__0" data-role="connector">
+      <line x1="40.5" y1="115.5" x2="40.5" y2="149.5" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n5__pt__0" data-role="connector">
+      <line x1="40.5" y1="291.5" x2="40.5" y2="325.5" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__a4__n4__0" data-role="connector">
+      <line x1="108.5" y1="149.5" x2="108.5" y2="204.15" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n4__n5__0" data-role="connector">
+      <line x1="108.5" y1="225.5" x2="108.5" y2="270.15" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n10__pt__0" data-role="connector">
+      <line x1="338" y1="533.5" x2="338" y2="589.5" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__pt__pt__12" data-role="connector">
+      <line x1="397.5" y1="611.5" x2="397.5" y2="677.5" class="m-path bus-line"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n9__n10__0" data-role="connector">
+      <line x1="406" y1="467.5" x2="406" y2="512.15" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-edge" id="m8aba20__edge__n14__n17__0" data-role="connector">
+      <line x1="406" y1="819.5" x2="406" y2="864.15" class="m-path arrow-line" marker-end="url(#m8aba20__mk-arrow)"/>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a0" data-role="annotation">
+      <text x="19.25" y="39.5" class="m-label t-label annotation-text" text-anchor="start">КОНТУР 1: МОБИЛЬНЫЙ (Офлайн-фиксация операций и актов сверки)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a1" data-role="annotation">
+      <text x="78.75" y="127.5" class="m-label t-label annotation-text" text-anchor="start">filesDir/drafts/</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a2" data-role="annotation">
+      <text x="268.75" y="127.5" class="m-label t-label annotation-text" text-anchor="start">.json</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a3" data-role="annotation">
+      <text x="350.75" y="127.5" class="m-label t-label annotation-text" text-anchor="start">(Операции: CAPTURE -&gt; AMOUNT -&gt; TEMPLATE/DETAILS -&gt; CONFIRM)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a4" data-role="annotation">
+      <text x="78.75" y="149.5" class="m-label t-label annotation-text" text-anchor="start">filesDir/snapshots/</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a5" data-role="annotation">
+      <text x="294.25" y="149.5" class="m-label t-label annotation-text" text-anchor="start">.json</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a6" data-role="annotation">
+      <text x="350.75" y="149.5" class="m-label t-label annotation-text" text-anchor="start">(Снимки баланса: SNAPSHOT</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a7" data-role="annotation">
+      <text x="597.25" y="149.5" class="m-label t-label annotation-text" text-anchor="start">CONFIRM)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a8" data-role="annotation">
+      <text x="129.75" y="193.5" class="m-label t-label annotation-text" text-anchor="start">ContentProvider: content://dev.dmitrylab.ledger.sync/</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a9" data-role="annotation">
+      <text x="741.75" y="193.5" class="m-label t-label annotation-text" text-anchor="start">(signature)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a10" data-role="annotation">
+      <text x="214.75" y="215.5" class="m-label t-label annotation-text" text-anchor="start">POST /api/v1/projects/household/ledger/batches (multipart + SHA-256)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a11" data-role="annotation">
+      <text x="78.75" y="303.5" class="m-label t-label annotation-text" text-anchor="start">processing.mobile_pre_staging</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a12" data-role="annotation">
+      <text x="461.25" y="303.5" class="m-label t-label annotation-text" text-anchor="start">processing.pre_staging_transactions</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a13" data-role="annotation">
+      <text x="78.75" y="325.5" class="m-label t-label annotation-text" text-anchor="start">processing.mobile_snapshot_pre_staging</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a14" data-role="annotation">
+      <text x="554.75" y="325.5" class="m-label t-label annotation-text" text-anchor="start">public.acc_balance_snapshot_register</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a15" data-role="annotation">
+      <text x="19.25" y="391.5" class="m-label t-label annotation-text" text-anchor="start">КОНТУР 2: ФАЙЛОВЫЙ / ДОКУМЕНТНЫЙ (Чеки, выписки, PDF, скриншоты)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a16" data-role="annotation">
+      <text x="427.25" y="479.5" class="m-label t-label annotation-text" text-anchor="start">(WSL: /mnt/c/Personal/Projects/Ingress)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a17" data-role="annotation">
+      <text x="376.25" y="545.5" class="m-label t-label annotation-text" text-anchor="start">1. SHA-256 дедупликация + сжатие (Pillow)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a18" data-role="annotation">
+      <text x="376.25" y="567.5" class="m-label t-label annotation-text" text-anchor="start">2. BLOB-архив: processing.source_files + source_file_blobs</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a19" data-role="annotation">
+      <text x="376.25" y="589.5" class="m-label t-label annotation-text" text-anchor="start">3. AI Triage (Gemini API)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a20" data-role="annotation">
+      <text x="622.75" y="589.5" class="m-label t-label annotation-text" text-anchor="start">классификация doc_type:</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a21" data-role="annotation">
+      <text x="435.75" y="633.5" class="m-label t-label annotation-text" text-anchor="start">RECEIPT</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a22" data-role="annotation">
+      <text x="792.75" y="633.5" class="m-label t-label annotation-text" text-anchor="start">processing.receipts</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a23" data-role="annotation">
+      <text x="435.75" y="655.5" class="m-label t-label annotation-text" text-anchor="start">INVOICE / SCREENSHOT</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a24" data-role="annotation">
+      <text x="435.75" y="677.5" class="m-label t-label annotation-text" text-anchor="start">UNKNOWN</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a25" data-role="annotation">
+      <text x="537.75" y="677.5" class="m-label t-label annotation-text" text-anchor="start">Очередь ручного разбора (BLOB сохранён)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a26" data-role="annotation">
+      <text x="19.25" y="743.5" class="m-label t-label annotation-text" text-anchor="start">ТОЧКА СХОЖДЕНИЯ (PostgreSQL: БД ledger)</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a27" data-role="annotation">
+      <text x="265.75" y="809.5" class="m-label t-label annotation-text" text-anchor="start">+</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a28" data-role="annotation">
+      <text x="469.75" y="809.5" class="m-label t-label annotation-text" text-anchor="start">+</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a29" data-role="annotation">
+      <text x="427.25" y="853.5" class="m-label t-label annotation-text" text-anchor="start">Сверка, дедупликация и проведение</text>
+    </g>
+    <g class="m-node m-note" id="m8aba20__note__a30" data-role="annotation">
+      <text x="359.25" y="875.5" class="m-label t-label annotation-text" text-anchor="start">+</text>
+    </g>
+  </g>
+</svg>
