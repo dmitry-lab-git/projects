@@ -3,7 +3,7 @@
         "transactions": "2224",
         "balance_snapshots": "169",
         "verified_states": "13",
-        "pwa_staging_flow": "367",
+        "pwa_staging_flow": "368",
         "receipts": {
             "total_count": 200,
             "with_blob_count": 195,
@@ -20,7 +20,7 @@
     "repair": {
         "total_projects": "27",
         "completed_projects": "24",
-        "planning_projects": "2",
+        "planning_projects": "1",
         "outsourced_count": "8",
         "outsource_share_percent": "29.6",
         "disposed_count": "1"
@@ -164,5 +164,5 @@
         "uvr": "UVR-083",
         "date": "2026-12-14"
     },
-    "updated_at": "14.12.2026 01:10:48"
+    "updated_at": "14.12.2026 20:10:51"
 }
