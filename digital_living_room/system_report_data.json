@@ -18,11 +18,11 @@
         "material_consumption_m": 82.07
     },
     "repair": {
-        "total_projects": "27",
-        "completed_projects": "24",
-        "planning_projects": "1",
+        "total_projects": "30",
+        "completed_projects": "25",
+        "planning_projects": "3",
         "outsourced_count": "8",
-        "outsource_share_percent": "29.6",
+        "outsource_share_percent": "26.7",
         "disposed_count": "1"
     },
     "gardening": {
@@ -164,5 +164,5 @@
         "uvr": "UVR-083",
         "date": "2026-12-14"
     },
-    "updated_at": "14.12.2026 20:10:51"
+    "updated_at": "14.12.2026 22:40:15"
 }
