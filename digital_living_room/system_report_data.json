@@ -1,15 +1,15 @@
 {
     "digital": {
-        "transactions": "2224",
-        "balance_snapshots": "169",
-        "verified_states": "13",
-        "pwa_staging_flow": "368",
+        "transactions": "2234",
+        "balance_snapshots": "172",
+        "verified_states": "14",
+        "pwa_staging_flow": "376",
         "receipts": {
-            "total_count": 200,
-            "with_blob_count": 195,
-            "linked_to_ledger_count": 200,
-            "expense_tx_total": 1306,
-            "expense_tx_confirmed": 192
+            "total_count": 201,
+            "with_blob_count": 196,
+            "linked_to_ledger_count": 201,
+            "expense_tx_total": 1312,
+            "expense_tx_confirmed": 193
         }
     },
     "textile": {
@@ -18,11 +18,11 @@
         "material_consumption_m": 82.07
     },
     "repair": {
-        "total_projects": "30",
-        "completed_projects": "25",
-        "planning_projects": "3",
+        "total_projects": "29",
+        "completed_projects": "26",
+        "planning_projects": "2",
         "outsourced_count": "8",
-        "outsource_share_percent": "26.7",
+        "outsource_share_percent": "27.6",
         "disposed_count": "1"
     },
     "gardening": {
@@ -161,8 +161,8 @@
     },
     "version": {
         "ver": "VER-004",
-        "uvr": "UVR-083",
-        "date": "2026-12-14"
+        "uvr": "UVR-085",
+        "date": "2026-12-15"
     },
-    "updated_at": "14.12.2026 22:40:15"
+    "updated_at": "15.12.2026 13:40:18"
 }
