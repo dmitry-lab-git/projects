@@ -99,18 +99,6 @@
             },
             {
                 "interval_start": "2026-12-01",
-                "resource_name": "Wellab Supplement Jars",
-                "resource_type": "Glass",
-                "unit": "kg",
-                "device_name": "DEXP BM-10",
-                "uncertainty": 0.05,
-                "quantity": 1.25,
-                "utilized_at": "2026-12-09 00:00:00",
-                "disposal_point_name": "Pharmacy Mega Plus (Kamzina 72/1)",
-                "disposal_point_type": "Pharmacy (Glass recycling)"
-            },
-            {
-                "interval_start": "2026-12-01",
                 "resource_name": "Plastic",
                 "resource_type": "Recyclable",
                 "unit": "kg",
@@ -156,6 +144,54 @@
                 "utilized_at": "2026-12-11 00:00:00",
                 "disposal_point_name": "Municipal waste container (MSW)",
                 "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Metal",
+                "resource_type": "Recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.5,
+                "utilized_at": "2026-12-16 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Other waste (kitchen)",
+                "resource_type": "Non-recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.2,
+                "utilized_at": "2026-12-16 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Food waste, solid",
+                "resource_type": "Organic",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 1.55,
+                "utilized_at": "2026-12-16 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Wellab Supplement Jars",
+                "resource_type": "Glass",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 1.25,
+                "utilized_at": "2026-12-16 00:00:00",
+                "disposal_point_name": "Pharmacy Mega Plus (Kamzina 72/1)",
+                "disposal_point_type": "Pharmacy (Glass recycling)"
             }
         ]
     },
@@ -164,5 +200,5 @@
         "uvr": "UVR-085",
         "date": "2026-12-15"
     },
-    "updated_at": "15.12.2026 13:40:18"
+    "updated_at": "16.12.2026 21:43:35"
 }
