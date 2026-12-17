@@ -1,9 +1,9 @@
 {
     "digital": {
-        "transactions": "2236",
-        "balance_snapshots": "172",
-        "verified_states": "14",
-        "pwa_staging_flow": "378",
+        "transactions": "2237",
+        "balance_snapshots": "173",
+        "verified_states": "15",
+        "pwa_staging_flow": "379",
         "receipts": {
             "total_count": 202,
             "with_blob_count": 197,
@@ -197,8 +197,8 @@
     },
     "version": {
         "ver": "VER-004",
-        "uvr": "UVR-085",
-        "date": "2026-12-15"
+        "uvr": "UVR-086",
+        "date": "2026-12-17"
     },
-    "updated_at": "16.12.2026 22:40:06"
+    "updated_at": "17.12.2026 17:46:39"
 }
