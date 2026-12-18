@@ -44,6 +44,28 @@ ASK_DESC = (
 MAX_QUESTIONS = 3
 
 
+def _escape_multiline_json(raw: str) -> str:
+    """Экранирует неэкранированные переносы строк внутри строковых литералов JSON."""
+    out, in_str, esc = [], False, False
+    for ch in raw:
+        if esc:
+            out.append(ch)
+            esc = False
+        elif ch == "\\":
+            out.append(ch)
+            esc = True
+        elif ch == '"':
+            out.append(ch)
+            in_str = not in_str
+        elif in_str and ch == "\n":
+            out.append("\\n")
+        elif in_str and ch == "\r":
+            out.append("\\r")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
 def parse_tool_call(text: str) -> Optional[dict]:
     """Вернуть {'tool':..., 'args':...}, если ответ - один JSON-вызов, иначе None."""
     t = text.strip()
@@ -52,12 +74,15 @@ def parse_tool_call(text: str) -> Optional[dict]:
         t = t.rsplit("```", 1)[0].strip()
     if not t.startswith("{"):
         return None
+    decoder = json.JSONDecoder(strict=False)
     try:
-        obj, end = json.JSONDecoder().raw_decode(t)
+        obj, end = decoder.raw_decode(t)
     except json.JSONDecodeError:
-        return None
-    if t[end:].strip():  # после JSON есть текст -> это обычный ответ
-        return None
+        try:
+            obj, end = decoder.raw_decode(_escape_multiline_json(t))
+        except json.JSONDecodeError:
+            return None
+    # Берем первый валидный JSON-вызов инструмента
     if isinstance(obj, dict) and isinstance(obj.get("tool"), str):
         args = obj.get("args", {})
         if isinstance(args, dict):
@@ -258,13 +283,19 @@ def make_secure_caller(client, conn, source_uuid, target_name="technical"):
     from api_manager.service import secure_api_call
 
     def call(prompt: str) -> Optional[str]:
-        return secure_api_call(
-            client=client,
-            prompt_text=prompt,
-            conn=conn,
-            source_uuid=str(source_uuid),
-            target_name=target_name,
-        )
+        try:
+            res = secure_api_call(
+                client=client,
+                prompt_text=prompt,
+                conn=conn,
+                source_uuid=str(source_uuid),
+                target_name=target_name,
+            )
+            conn.commit()
+            return res
+        except Exception:
+            conn.rollback()
+            raise
 
     return call
 

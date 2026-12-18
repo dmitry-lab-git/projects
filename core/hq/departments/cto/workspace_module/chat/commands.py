@@ -5,9 +5,16 @@ from typing import Tuple
 
 from session_store import ContextStore, ResponseCache, SessionLogger
 from workspace_module.chat.history_manager import HistoryManager
+from workspace_module.task_commands import handle_task_command
 
 HELP_TEXT = """Команды чата:
   /help                  - показать эту справку
+  /auto <N> <задача>     - запустить N автономных циклов по описанию задачи
+  /tasks [N]             - показать топ-N приоритетных задач из SQL
+  /task <id>             - показать детали и описание задачи
+  /start <id> [ветка]    - взять задачу в работу (in_progress)
+  /done <id> [коммент]   - закрыть задачу (done)
+  /add_task <title> | .. - создать новую задачу с авто-приоритетом
   /context               - показать количество сообщений и оценку токенов
   /compact               - сжать историю в памяти при пороге 15k (без потери сути)
   /reset                 - очистить контекст диалога (и файл context.json)
@@ -33,12 +40,23 @@ def handle_command(
     logger: SessionLogger,
     hm: HistoryManager,
 ) -> Tuple[str, list]:
+    task_reply = handle_task_command(cmd_line)
+    if task_reply is not None:
+        print(f"\n{task_reply}")
+        return "continue", history
+
     parts = cmd_line.strip().split(maxsplit=1)
     cmd = parts[0].lower()
     arg = parts[1].strip() if len(parts) > 1 else ""
 
     if cmd in ("/exit", "/quit", "exit", "quit"):
         return "exit", history
+    if cmd == "/auto":
+        sub = arg.split(maxsplit=1)
+        if len(sub) < 2 or not sub[0].isdigit() or int(sub[0]) < 1 or not sub[1].strip():
+            print("\nИспользование: /auto <число_циклов> <текст задачи>")
+            return "continue", history
+        return f"auto:{arg}", history
     if cmd == "/help":
         print(f"\n{HELP_TEXT}")
         return "continue", history

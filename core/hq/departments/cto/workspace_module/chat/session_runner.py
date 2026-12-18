@@ -1,13 +1,13 @@
-"""Цикл выполнения хода агента, сжатие на 15k токенов и ночной автономный режим."""
+"""Цикл выполнения хода агента, сжатие на 15k токенов и переключение в автономный режим."""
 import json
 import logging
-import time
 from typing import Callable, Optional
 
 from agent_runner import run_agent
 from session_store import ContextStore, ResponseCache, SessionLogger
 from workspace_module.chat.commands import handle_command
 from workspace_module.chat.history_manager import HistoryManager
+from workspace_module.chat.overnight_runner import execute_overnight_cycles
 
 STATUS_TEXT = {
     "model_error": (
@@ -34,20 +34,9 @@ def ask_interactive(question: str) -> Optional[str]:
     print(f"\n[Агент спрашивает] {question}")
     try:
         return input("Ваш ответ: ")
-    except EOFError:
-        return None
-    except KeyboardInterrupt:
+    except (EOFError, KeyboardInterrupt):
         print("\n(ввод ответа отменён)")
         return None
-
-
-def ask_overnight(question: str) -> str:
-    logging.warning("Ночной режим: автоответ на вопрос агента (%s)", question)
-    return (
-        "Автономный ночной режим без оператора: выбери самый безопасный и модульный "
-        "вариант в рамках правил (лимит 200 строк на файл, ROOTS, сжатие истории на 15k "
-        "токенов без потери сути задачи) и продолжай работу."
-    )
 
 
 def sanitize_text(text: str) -> str:
@@ -79,42 +68,10 @@ def run_overnight_loop(
     step_limit: int,
     sleep_on_error: float,
 ) -> None:
-    base_task = (question or "").strip() or (
-        "Продолжай автономно развивать инфраструктуру технического департамента "
-        "в workspace_module/ (лимит 200 строк на файл, сжатие на 15k токенов)."
+    execute_overnight_cycles(
+        question, call, history, hm, ctx_store, logger,
+        on_event, max_cycles, step_limit, sleep_on_error,
     )
-    for cycle in range(1, max_cycles + 1):
-        history = compact_if_needed(hm, history)
-        prompt = base_task if cycle == 1 else (
-            f"Ночной цикл #{cycle}/{max_cycles}. Продолжай работу без вопросов "
-            "пользователю, соблюдай лимит до 200 строк на файл и сохраняй суть задачи."
-        )
-        logger.log("overnight_cycle_start", cycle=cycle)
-        try:
-            out = run_agent(
-                prompt, call, history=history, on_event=on_event,
-                max_steps=step_limit, ask_user=ask_overnight,
-            )
-        except KeyboardInterrupt:
-            print("\nНочной цикл остановлен пользователем.")
-            break
-        except Exception as exc:
-            logging.exception("Сбой на цикле #%s: %s", cycle, exc)
-            logger.log("exception", cycle=cycle, error=str(exc))
-            time.sleep(sleep_on_error)
-            continue
-
-        if out["status"] == "ok":
-            history = compact_if_needed(hm, out["history"])
-            ctx_store.save(history)
-            logger.log("assistant_answer", cycle=cycle, answer=out["answer"], steps=len(out["steps"]))
-            print(f"\n[Цикл {cycle}] Агент: {out['answer']}")
-        else:
-            history = compact_if_needed(hm, out.get("rollback_history", history))
-            logger.log("turn_aborted", cycle=cycle, status=out["status"])
-            print(f"\n[Цикл {cycle}] {STATUS_TEXT.get(out['status'], 'Ход прерван.')}")
-            if out["status"] in ("model_error", "loop"):
-                time.sleep(sleep_on_error)
 
 
 def run_chat_loop(
@@ -157,6 +114,14 @@ def run_chat_loop(
                 )
                 if action == "exit":
                     break
+                if action.startswith("auto:"):
+                    sub = action[5:].split(maxsplit=1)
+                    cycles = int(sub[0])
+                    goal = sub[1]
+                    history = execute_overnight_cycles(
+                        goal, call, history, hm, ctx_store, logger,
+                        on_event, cycles, step_limit,
+                    )
                 continue
             question = text
         else:
