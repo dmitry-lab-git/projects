@@ -1,0 +1,97 @@
+# Манифест работы с SQL Task Manager (`development` — Append-Only)
+
+## 1. Архитектурные принципы и подключение
+* **Единственный источник правды:** Все задачи разработки хранятся в PostgreSQL (схема `development`, целевая БД профиля `cto` — `ledger`). GitHub Issues не используются.
+* **Строгий Append-Only (Event Sourcing):** Таблицы схемы `development` защищены на уровне ролевых привилегий (`SELECT`, `INSERT`) и триггером `forbid_modify_or_delete()`. Любые операции `UPDATE`, `DELETE` или `TRUNCATE` запрещены. Изменение состояния задачи происходит исключительно путем добавления нового события в `development.task_events`.
+* **Доступ к БД строго через `db_connection`:** Запрещено использовать `psycopg2`, прямые вызовы `psycopg.connect` или чтение `.env` файлов. Все запросы выполняются исключительно через контекстный менеджер `get_cursor("cto")` (или `get_conn("cto")` для ручного управления транзакциями).
+* **Отсутствие манипуляций с `sys.path`:** Пакет `core` установлен в режиме разработки (`pip install -e ~/Projects/core`), поэтому используется прямой импорт `from db_connection import get_cursor`.
+
+---
+
+## 2. Структура данных и представления (`development`)
+
+### Базовые таблицы (Append-Only)
+* **`development.tasks`** — неизменяемый реестр создания задач (`id`, `title`, `description`, `initial_business_value`, `initial_urgency`, `labels`, `due_date`, `created_by`, `created_at`).
+* **`development.task_events`** — неизменяемый журнал событий по задачам (`event_id`, `task_id`, `event_type` [`created` | `status_changed` | `priority_updated` | `branch_linked` | `note_added`], `status` [`todo` | `in_progress` | `review` | `done` | `cancelled`], `business_value`, `urgency`, `git_branch`, `comment`, `actor`, `created_at`).
+* **`development.task_dependencies`** — граф блокировок (`task_id`, `blocked_by_id`, `created_by`, `created_at`). Задача недоступна для взятия в работу, пока блокирующая её задача не переведена в статус `done`.
+
+### Представления (Read-Only)
+* **`development.v_tasks_current`** — агрегирует базовую запись из `tasks` с последними актуальными событиями из `task_events` (текущий `status`, актуальные `business_value` / `urgency` и привязанная `git_branch`).
+* **`development.v_next_up`** — рабочая очередь приоритетов. Автоматически исключает заблокированные задачи и сортирует активные: сначала `in_progress`, затем `todo` по убыванию `priority_score`.
+
+---
+
+## 3. SQL-функции управления
+Для управления задачами используются только штатные функции, записывающие события в `task_events`:
+* `SELECT * FROM development.add_task(p_title, p_description, p_value, p_urgency, p_due_date);` — создает новую задачу, автоматически рассчитывает веса по префиксу и пишет стартовое событие `created`.
+* `SELECT * FROM development.start_task(p_id, p_branch, p_comment);` — переводит задачу в `in_progress` и фиксирует ветку.
+* `SELECT * FROM development.done_task(p_id, p_comment);` — переводит задачу в `done` и автоматически разблокирует зависимые задачи в `v_next_up`.
+
+---
+
+## 4. Стандартный паттерн работы в Python (для агентов и CLI-утилит)
+Любой скрипт или агент, взаимодействующий с задачами (включая ночной цикл `--overnight` в `CTO Workspace`), обязан использовать следующий шаблон:
+
+```python
+from db_connection import get_cursor
+
+def get_next_tasks(limit: int = 5) -> list[dict]:
+    """Получить топ актуальных разблокированных задач."""
+    with get_cursor("cto") as cur:
+        cur.execute(
+            """
+            SELECT id, title, status, priority_score, labels, git_branch
+            FROM development.v_next_up
+            LIMIT %s;
+            """,
+            (limit,),
+        )
+        cols = [desc[0] for desc in cur.description]
+        return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+def add_task(title: str, description: str | None = None) -> dict:
+    """Создать новую задачу (append-only)."""
+    with get_cursor("cto") as cur:
+        cur.execute(
+            "SELECT * FROM development.add_task(%s, %s);",
+            (title, description),
+        )
+        cols = [desc[0] for desc in cur.description]
+        return dict(zip(cols, cur.fetchone()))
+
+def start_task(task_id: int, branch: str | None = None, comment: str | None = None) -> None:
+    """Записать событие перехода задачи в статус 'in_progress'."""
+    with get_cursor("cto") as cur:
+        cur.execute(
+            "SELECT * FROM development.start_task(%s, %s, %s);",
+            (task_id, branch, comment),
+        )
+
+def complete_task(task_id: int, comment: str | None = None) -> None:
+    """Записать событие закрытия задачи ('done') для разблокировки зависимых."""
+    with get_cursor("cto") as cur:
+        cur.execute(
+            "SELECT * FROM development.done_task(%s, %s);",
+            (task_id, comment),
+        )
+```
+
+---
+
+## 5. Правила жизненного цикла задач (Workflow для LLM-агентов)
+1. **Выбор задачи:** Перед началом разработки агент запрашивает `SELECT * FROM development.v_next_up LIMIT 5;` и берет верхнюю задачу (если пользователь не указал конкретный `id`). Запрещено брать в работу задачи, отсутствующие в `v_next_up` из-за активных блокировок.
+2. **Фиксация старта:** При переходе к коду агент вызывает `development.start_task(id, branch_name, comment)` и создает/переключается на соответствующую ветку в Git (например, `fix/task-1-cna-003` или `feat/task-6-template-name`).
+3. **Атомарность и декомпозиция:** Если в ходе работы над задачей обнаруживается скрытая зависимость или крупный рефакторинг, агент создает новую задачу через `development.add_task(...)` с соответствующим префиксом (`BUG-`, `TECH-`, `REFACTOR-`, `FEAT-`, `TASK-`) и при необходимости добавляет запись в `development.task_dependencies`.
+4. **Завершение:** После проверки кода (включая соблюдение лимита до 200 строк на файл и проверки синтаксиса), миграций и коммита в Git агент вызывает `development.done_task(id, comment)`.
+5. **Обработка ошибок транзакций:** При работе в циклах через `get_conn("cto")` любой перехват исключения обязан сопровождаться вызовом `conn.rollback()` во избежание состояния `InFailedSqlTransaction`.
+
+---
+
+## 6. Матрица базовых приоритетов при создании новых задач
+Функция `development.add_task` автоматически назначает базовые веса (`business_value` / `urgency` по шкале 1–10) на основе префикса в заголовке (если они не переданы явно):
+
+* **`BUG` / `TECH`** (критичные ошибки данных, инфраструктура, время, миграции): `9 / 9` или `9 / 8`
+* **`REFACTOR`** (изменение схемы БД, типов ключей, снятие техдолга): `8 / 7`
+* **`FEAT`** (новый функционал модулей): `6 / 5`
+* **`TASK`** (рутинные операции, очистка файлов, разовые переносы): `5 / 6`
+* **`CONCEPT`** (архитектурные идеи на будущее): `3 / 2`
