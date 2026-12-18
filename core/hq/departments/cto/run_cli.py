@@ -6,14 +6,9 @@ import sys
 import uuid
 from pathlib import Path
 
-_CORE = Path(__file__).resolve().parents[3]
-_PROJECTS = _CORE.parent
-sys.path[:] = [p for p in sys.path if not p or Path(p).resolve() != _PROJECTS]
-if str(_CORE) not in sys.path:
-    sys.path.insert(0, str(_CORE))
-
 from google import genai
-from doc_ingress_hub.config import get_ingress_db_connection
+from db_connection import get_conn
+from db_connection.vault_loader import get_secrets_for_project
 from agent_runner import make_secure_caller
 import fs_tools
 from session_store import ContextStore, ResponseCache, SessionLogger
@@ -41,12 +36,10 @@ def main() -> None:
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s", force=True)
-    api_key = os.getenv("GEMINI_API_KEY")
+    secrets = get_secrets_for_project("cto")
+    api_key = secrets.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY", "")
     if not api_key:
-        sys.exit(
-            "GEMINI_API_KEY не найден: проверьте secure_folder/data_ingress/.env "
-            "(его читает doc_ingress_hub.config)."
-        )
+        sys.exit("GEMINI_API_KEY не найден в Vault для профиля 'cto' (проверьте grant от gemini_api).")
 
     state_dir = Path(args.state_dir).expanduser().resolve()
     ctx_store = ContextStore(state_dir / "context.json")
@@ -70,8 +63,7 @@ def main() -> None:
     print(f"Хранилище сессии: {state_dir} (сообщений в контексте: {len(history)})")
 
     client = genai.Client(api_key=api_key)
-    conn = get_ingress_db_connection()
-    try:
+    with get_conn("cto") as conn:
         raw_call = make_secure_caller(client, conn, source_uuid)
         call = cache.wrap_caller(
             raw_call,
@@ -107,9 +99,6 @@ def main() -> None:
                 on_event=on_event,
                 step_limit=args.step_limit,
             )
-    finally:
-        if conn and not conn.closed:
-            conn.close()
 
 
 if __name__ == "__main__":
