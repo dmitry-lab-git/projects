@@ -47,7 +47,7 @@ QUERIES = {
     "CHECK_LOAD": """
     SELECT COUNT(id) 
     FROM processing.api_requests_log 
-    WHERE created_at >= NOW() AT TIME ZONE 'UTC' - INTERVAL '1 minute'
+    WHERE created_at >= clock_timestamp() - INTERVAL '1 minute'
     """,
     "ENSURE_SOURCE_EXTRACTION": """
         INSERT INTO processing.source_extractions (id, target_name)

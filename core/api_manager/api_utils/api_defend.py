@@ -188,6 +188,8 @@ def internal_quota_gate_keeping(conn, model_name, reset_time, metrics, input_tok
     global_tpm = config.GLOBAL_TPM_LIMIT
     global_rpm = config.GLOBAL_RPM_LIMIT
 
+    if global_tpm and input_tokens >= global_tpm:
+        raise RuntimeError(f"Размер промпта ({input_tokens} токенов) превышает GLOBAL_TPM_LIMIT ({global_tpm}).")
     while global_tpm and (metrics["tpm"] + input_tokens) >= global_tpm:
         logging.warning("[WAIT] Лимит глобального TPM. Сон 15 сек...")
         time.sleep(15)
