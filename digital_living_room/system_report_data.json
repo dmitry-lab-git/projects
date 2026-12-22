@@ -18,11 +18,11 @@
         "material_consumption_m": 82.07
     },
     "repair": {
-        "total_projects": "31",
-        "completed_projects": "28",
+        "total_projects": "32",
+        "completed_projects": "29",
         "planning_projects": "2",
         "outsourced_count": "8",
-        "outsource_share_percent": "25.8",
+        "outsource_share_percent": "25.0",
         "disposed_count": "1"
     },
     "gardening": {
@@ -192,6 +192,42 @@
                 "utilized_at": "2026-12-16 00:00:00",
                 "disposal_point_name": "Pharmacy Mega Plus (Kamzina 72/1)",
                 "disposal_point_type": "Pharmacy (Glass recycling)"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Other waste (kitchen)",
+                "resource_type": "Non-recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.6,
+                "utilized_at": "2026-12-22 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Food waste, solid",
+                "resource_type": "Organic",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 1.6,
+                "utilized_at": "2026-12-22 00:00:00",
+                "disposal_point_name": "Municipal waste container (MSW)",
+                "disposal_point_type": "MSW landfill"
+            },
+            {
+                "interval_start": "2026-12-01",
+                "resource_name": "Plastic",
+                "resource_type": "Recyclable",
+                "unit": "kg",
+                "device_name": "DEXP BM-10",
+                "uncertainty": 0.05,
+                "quantity": 0.35,
+                "utilized_at": "2026-12-22 00:00:00",
+                "disposal_point_name": "Plastic container",
+                "disposal_point_type": "Plastic collection"
             }
         ]
     },
@@ -200,5 +236,5 @@
         "uvr": "UVR-089",
         "date": "2026-12-19"
     },
-    "updated_at": "22.12.2026 01:13:06"
+    "updated_at": "22.12.2026 22:17:49"
 }
