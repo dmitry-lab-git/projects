@@ -14,6 +14,8 @@ from .ui.pages.project_editor import project_editor_page
 from .ui.pages.time_tracker import time_tracker_page
 from src.services.cron.jobs.traffic_limit import check_traffic_limit
 from .ui.pages.pre_staging import pre_staging_page
+from .ui.pages.staging_audit import staging_audit_page
+from .ui.pages.snapshots_audit import snapshots_audit_page
 
 from apscheduler.schedulers.background import BackgroundScheduler
 import atexit

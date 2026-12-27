@@ -27,6 +27,24 @@ class PreStagingFormBase(rx.State):
     raw_notes: str = ""
     ai_suggestions_raw: dict = {}
 
+    is_split_modal_open: bool = False
+    is_delete_modal_open: bool = False
+    delete_reason: str = ""
+    delete_error_message: str = ""
+    split_error_message: str = ""
+    split_base_amount: str = ""
+    split_form_diff_warning: str = ""
+    split_transaction_name: str = ""
+    split_amount: str = ""
+    split_currency_id: str = ""
+    split_type_id: str = ""
+    split_entity_id: str = ""
+    split_category_id: str = ""
+    split_responsible_id: str = ""
+    split_contragent_from_id: str = ""
+    split_contragent_to_id: str = ""
+    split_account_id: str = ""
+
     selected_template_id: str = ""
     templates_data: list[dict] = []
     template_options: list[tuple[str, str]] = []
@@ -69,3 +87,26 @@ class PreStagingFormBase(rx.State):
     def set_contragent_to_id(self, v: str): self.contragent_to_id = str(v) if v else ""
     @rx.event
     def set_account_id(self, v: str): self.account_id = str(v) if v else ""
+
+    @rx.event
+    def set_split_transaction_name(self, v: str): self.split_transaction_name = v
+    @rx.event
+    def set_split_amount(self, v: str): self.split_amount = v
+    @rx.event
+    def set_split_currency_id(self, v: str): self.split_currency_id = str(v) if v else ""
+    @rx.event
+    def set_split_type_id(self, v: str): self.split_type_id = str(v) if v else ""
+    @rx.event
+    def set_split_entity_id(self, v: str): self.split_entity_id = str(v) if v else ""
+    @rx.event
+    def set_split_category_id(self, v: str): self.split_category_id = str(v) if v else ""
+    @rx.event
+    def set_split_responsible_id(self, v: str): self.split_responsible_id = str(v) if v else ""
+    @rx.event
+    def set_split_contragent_from_id(self, v: str): self.split_contragent_from_id = str(v) if v else ""
+    @rx.event
+    def set_split_contragent_to_id(self, v: str): self.split_contragent_to_id = str(v) if v else ""
+    @rx.event
+    def set_split_account_id(self, v: str): self.split_account_id = str(v) if v else ""
+    @rx.event
+    def set_delete_reason(self, v: str): self.delete_reason = v

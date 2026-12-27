@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from pwa.models.pre_staging import AiSuggestionOption
-from pwa.state.pre_staging_fields import PreStagingFormBase
+from pwa.state.pre_staging_split_state import PreStagingSplitMixin
 from pwa.state.pre_staging_repo import (
     fetch_imported_queue,
     fetch_pre_staging_row,
@@ -23,7 +23,7 @@ MANUAL_FIELD_ORDER: list[tuple[str, str]] = [
 ]
 
 
-class PreStagingState(PreStagingFormBase):
+class PreStagingState(PreStagingSplitMixin):
     @rx.var
     def queue_count(self) -> int:
         return len(self.items)
@@ -188,6 +188,7 @@ class PreStagingState(PreStagingFormBase):
                 "account_id": self.account_id,
                 "type_id": self.type_id,
                 "currency_id": self.currency_id,
+                "template_id": self.selected_template_id,
             }
             with rx.session() as session:
                 publish_to_staging(session, self.selected_id, current.source_extraction_id, payload)

@@ -193,7 +193,7 @@ class TransactionTemplateState(rx.State):
                 ORDER BY c.code DESC NULLS LAST
             """)).fetchall()
             self.filtered_contragents = [
-                (str(r[0]), f"{r[1] or '—'} | {r[1] or '—'} | {r[2] or '—'} | {r[3] if r[3] is not None else '—'}")
+                (str(r[0]), f"{r[1] or '—'} | {r[2] or '—'} | {r[3] if r[3] is not None else '—'}")
                 for r in contragent_rows
             ]
 
@@ -211,7 +211,7 @@ class TransactionTemplateState(rx.State):
                 ORDER BY a.code DESC NULLS LAST
             """)).fetchall()
             self.filtered_accounts = [
-                (str(r[0]), f"{r[1] or '—'} | {r[1] or '—'} | {r[2] or '—'}({r[3] or '—'}({r[4] or '—'})) | {r[5] if r[5] is not None else '—'}")
+                (str(r[0]), f"{r[1] or '—'} | {r[2] or '—'} | {r[5] if r[5] is not None else '—'}")
                 for r in account_rows
             ]
 
@@ -276,7 +276,7 @@ class TransactionTemplateState(rx.State):
         with rx.session() as session:
             new_template = TransactionTemplate(
                 transaction_name=self.transaction_name,
-                amount=float(raw_amount) if raw_amount else None,
+                amount=Decimal(raw_amount) if raw_amount else None,
                 currency_id=to_uuid_or_none(self.currency_id),
                 type_id=to_uuid_or_none(self.type_id),
                 entity_id=to_uuid_or_none(self.entity_id),
@@ -342,13 +342,23 @@ class TransactionTemplateState(rx.State):
                 type_id=UUID(self.type_id),
                 currency_id=UUID(self.currency_id),
                 status_id=UUID("dbcb7867-333e-4cac-a2ad-dbf897f1dd73"),
-                operation_date=datetime.strptime(self.operation_date, "%Y-%m-%d").date(),
-                operation_time=datetime.strptime(self.operation_time, "%H:%M").time() if len(self.operation_time) == 5 else datetime.strptime(self.operation_time, "%H:%M:%S").time(),
+                operation_date=datetime.strptime(self.operation_date, "%Y-%m-%d").date() if self.operation_date else datetime.now().date(),
+                operation_time=(
+                    datetime.strptime(self.operation_time, "%H:%M").time()
+                    if len(self.operation_time) == 5
+                    else datetime.strptime(self.operation_time, "%H:%M:%S").time()
+                ) if self.operation_time else datetime.now().time().replace(microsecond=0),
                 registration_date=datetime.now().date(),
                 created_at=datetime.now()
             )
             session.add(new_staging)
             session.commit()
 
+        from pwa.state.main_state import State
         self.selected_template_id = ""
-        return rx.toast.success("Успешно записано в staging!")
+        self.transaction_name = ""
+        self.amount = ""
+        return [
+            State.load_staging_transactions,
+            rx.toast.success("Успешно записано в staging!"),
+        ]
