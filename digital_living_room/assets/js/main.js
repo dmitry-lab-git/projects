@@ -1,5 +1,5 @@
 // Single data source
-const METRICS_FILE = 'system_report_data.json';
+const METRICS_FILE = 'https://raw.githubusercontent.com/dmitry-lab-git/projects/auto_updates/digital_living_room/system_report_data.json';
 
 // Registry for modal telemetry sections
 const MODAL_REGISTRY = {};
