@@ -258,8 +258,7 @@ async function loadDashboardMetrics() {
     try {
         const timestamp = Date.now();
         const res = await fetch(`${METRICS_FILE}?v=${timestamp}`, {
-            cache: 'no-store',
-            headers: { 'Pragma': 'no-cache', 'Cache-Control': 'no-cache' }
+            cache: 'no-store'
         });
         
         if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
